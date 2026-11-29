@@ -28,8 +28,9 @@ import { TAB_BAR_CLEARANCE } from '../components/AnimatedTabBar';
 import AnchoredMenu, { AnchoredMenuItem, DropdownChevron, useAnchor } from '../components/AnchoredMenu';
 import { useDemoAction } from '../dev/demo';
 import { useStore } from '../store/useStore';
-import { problemKey, PracticeItem } from '../data/practiceIndex';
+import { problemKey, PracticeItem, FREE_LIMIT } from '../data/practiceIndex';
 import CompletionMark from '../components/CompletionMark';
+import PracticeProblemRow from '../components/PracticeProblemRow';
 import PracticeSearch from '../components/PracticeSearch';
 
 type NavigationProp = NativeStackNavigationProp<PracticeStackParamList>;
@@ -63,8 +64,6 @@ type KindFilter = 'all' | 'build' | 'debug';
 
 const SQL_COLOR = '#336791';
 
-// First N of each category are free; the rest gate behind Pro.
-const FREE_LIMIT = 2;
 const CATEGORIES: {
   key: Category;
   label: string;
@@ -299,45 +298,16 @@ export default function PracticeScreen() {
             const locked = !isSubscribed && item.number > FREE_LIMIT;
             return (
               <View>
-                <TouchableOpacity
-                  style={[styles.problemRow, { borderBottomColor: DIFF_COLORS[item.difficulty] }]}
-                  activeOpacity={0.7}
+                <PracticeProblemRow
+                  number={item.number}
+                  title={item.title}
+                  topic={item.topic}
+                  difficulty={item.difficulty}
+                  locked={locked}
+                  complete={!!completed[problemKey('Problem', item.id)]}
+                  onToggleComplete={() => toggleComplete(problemKey('Problem', item.id))}
                   onPress={() => handleProblemPress(item.id, item.number)}
-                >
-                  <CompletionMark
-                    complete={!!completed[problemKey('Problem', item.id)]}
-                    onToggle={() => toggleComplete(problemKey('Problem', item.id))}
-                  >
-                    <View style={styles.numberWrap}>
-                      <Text style={styles.numberText}>
-                        {String(item.number).padStart(2, '0')}
-                      </Text>
-                    </View>
-                  </CompletionMark>
-                  <View style={styles.titleCol}>
-                    <Text style={styles.problemTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.problemTopic}>{item.topic}</Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.diffBadge,
-                      { backgroundColor: `${DIFF_COLORS[item.difficulty]}22` },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.diffBadgeText, { color: DIFF_COLORS[item.difficulty] }]}
-                    >
-                      {item.difficulty}
-                    </Text>
-                  </View>
-                  {locked ? (
-                    <Ionicons name="lock-closed" size={16} color={colors.inkLighter} />
-                  ) : (
-                    <Ionicons name="chevron-forward" size={18} color={colors.inkLighter} />
-                  )}
-                </TouchableOpacity>
+                />
               </View>
             );
           }}

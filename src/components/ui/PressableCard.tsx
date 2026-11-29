@@ -14,6 +14,7 @@ interface PressableCardProps {
   lift?: number;
   padded?: boolean;
   style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
 }
 
 /**
@@ -30,12 +31,15 @@ export default function PressableCard({
   lift = 4,
   padded,
   style,
+  accessibilityLabel,
 }: PressableCardProps) {
   const restingLip = selected ? selectedColor : liftColor ?? colors.borderDark;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || !onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.card,
         padded && styles.padded,

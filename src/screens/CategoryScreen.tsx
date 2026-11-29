@@ -102,7 +102,7 @@ export default function CategoryScreen() {
   const navigation = useNavigation();
   const route = useRoute<CategoryRouteProp>();
   const { slug } = route.params;
-  // Patterns with a long-form article open on it; the older tabs stay one tap away.
+  // Patterns with a long-form article open on it; the study tabs stay one tap away.
   const article = articleFor(slug);
   const [activeTab, setActiveTab] = useState<TabType>(article ? 'article' : 'learn');
   useDemoAction('category.tab', useCallback((t: TabType) => setActiveTab(t), []));
@@ -139,8 +139,9 @@ export default function CategoryScreen() {
   const hasVisualizations = categoryHasVisualizations(category);
   const studyTabs = hasVisualizations ? baseTabs : baseTabs.filter(t => t.id !== 'visualize');
   const tabs = article ? [articleTabMeta, ...studyTabs] : studyTabs;
-  // Five tabs only fit as text; four keep their icons.
-  const compactTabs = tabs.length > 4;
+  // Five icon-plus-label segments do not fit a phone's width, so the five-tab
+  // control is text only; everything else about it is unchanged.
+  const textOnlyTabs = tabs.length > 4;
 
   // Sliding selection pill. We measure the segmented control once it lays out,
   // split the inner width evenly across the tabs (they're all flex: 1), and
@@ -167,15 +168,6 @@ export default function CategoryScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
-      {article ? (
-        <View style={styles.compactHeader}>
-          <TouchableOpacity style={styles.compactBack} onPress={() => navigation.goBack()} hitSlop={10} accessibilityLabel="Back">
-            <Ionicons name="arrow-back" size={24} color={colors.ink} />
-          </TouchableOpacity>
-          <Text style={styles.compactTitle} numberOfLines={1}>{category.name}</Text>
-          <View style={styles.compactBack} />
-        </View>
-      ) : (
       <Animated.View entering={FadeInDown.delay(100)} style={styles.header}>
         <TouchableOpacity
           style={styles.backArrow}
@@ -195,17 +187,16 @@ export default function CategoryScreen() {
           <View style={styles.headerText}>
             <Text style={styles.categoryName}>{category.name}</Text>
             <Text style={styles.categoryDescription}>
-              {category.description}
+              {article?.tagline ?? category.description}
             </Text>
           </View>
         </View>
       </Animated.View>
-      )}
 
       {/* Tabs */}
       <Animated.View
-        entering={FadeInDown.delay(article ? 0 : 200)}
-        style={[styles.tabsContainer, article && styles.tabsContainerCompact]}
+        entering={FadeInDown.delay(200)}
+        style={styles.tabsContainer}
         onLayout={(e) =>
           setBarSize({
             width: e.nativeEvent.layout.width,
@@ -230,10 +221,10 @@ export default function CategoryScreen() {
         {tabs.map((tab) => (
           <TouchableOpacity
             key={tab.id}
-            style={[styles.tab, compactTabs && styles.tabCompact]}
+            style={styles.tab}
             onPress={() => setActiveTab(tab.id)}
           >
-            {!compactTabs && (
+            {!textOnlyTabs && (
               <Ionicons
                 name={tab.icon}
                 size={20}
@@ -243,7 +234,6 @@ export default function CategoryScreen() {
             <Text
               style={[
                 styles.tabText,
-                compactTabs && styles.tabTextCompact,
                 activeTab === tab.id && { color: catColors.color },
               ]}
             >
@@ -260,7 +250,6 @@ export default function CategoryScreen() {
             category={category}
             article={article}
             catColors={catColors}
-            icon={iconMap[category.icon] || 'help-outline'}
             hasVisualize={hasVisualizations}
             onOpenTab={setActiveTab}
           />
@@ -318,31 +307,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
   },
-  compactHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  compactBack: {
-    width: 32,
-  },
-  compactTitle: {
-    flex: 1,
-    textAlign: 'center',
-    ...typography.headlineSmall,
-    color: colors.ink,
-  },
-  tabsContainerCompact: {
-    marginBottom: spacing.sm,
-  },
-  tabCompact: {
-    paddingVertical: 9,
-  },
-  tabTextCompact: {
-    fontSize: 13,
-  },
   backArrow: {
     marginBottom: spacing.md,
   },
@@ -384,6 +348,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.md,
+    // Keeps the text-only five-tab control as tall as the icon version.
+    minHeight: 44,
     borderRadius: borderRadius.lg,
   },
   tabIndicator: {

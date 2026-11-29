@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Platform, Alert, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isTestFlightAsync } from '../../modules/algogo-environment';
 
 // App Store product IDs.
 const MONTHLY_PRODUCT_ID = 'removeads12';
@@ -114,23 +115,18 @@ export function useSubscription() {
   });
 
   // TestFlight builds get Pro for free so testers can reach everything.
-  // Apple reports the environment an install came from: 'Sandbox' means
-  // TestFlight (App Review also runs in Sandbox), 'Production' means the App
-  // Store, 'Xcode' means a local build. This is never written to storage, so
-  // an App Store install on the same phone stays locked.
+  // A small native module (modules/algogo-environment) reads which App Store
+  // environment the install came from: sandbox means TestFlight (App Review
+  // also installs from sandbox), production means the App Store. This is
+  // never written to storage, so an App Store install stays locked. Debug
+  // builds skip it and keep using the dev toggle.
   const [isTestFlight, setIsTestFlight] = useState(false);
   useEffect(() => {
     if (Platform.OS !== 'ios' || __DEV__) return;
     let cancelled = false;
-    (async () => {
-      try {
-        const ExpoIAP = require('expo-iap');
-        const tx = await ExpoIAP.getAppTransactionIOS?.();
-        if (!cancelled && String(tx?.environment ?? '').toLowerCase() === 'sandbox') setIsTestFlight(true);
-      } catch (e) {
-        // No app transaction available (iOS 15, or Apple unreachable): stay locked.
-      }
-    })();
+    isTestFlightAsync().then((yes) => {
+      if (!cancelled && yes) setIsTestFlight(true);
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -492,6 +488,10 @@ export function useSubscription() {
   return {
     ...state,
     isSubscribed: state.isSubscribed || isTestFlight,
+    // A real purchase (or restore), ignoring the TestFlight unlock. Onboarding
+    // keys off this so every fresh install, App Review's included, still
+    // walks through to the paywall.
+    hasPurchase: state.isSubscribed,
     isTestFlight,
     purchase,
     restore,

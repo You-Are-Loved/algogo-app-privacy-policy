@@ -197,6 +197,13 @@ export function handleDemoUrl(url: string | null | undefined): boolean {
   //   demo?emit=<action>&payload=<url-encoded JSON>   fire any demo action
   //   demo?emit=part&payload=<chunk>         buffer a chunk; the next emit gets buffer + its payload
   //   demo?study=<slug>                     open a study topic (pattern article)
+  //   demo?tab=<StudyTab|PracticeTab|TestTab>   switch tab
+  const tabOnly = url.match(/demo\?tab=(StudyTab|PracticeTab|TestTab)\b/);
+  if (tabOnly) {
+    const name = tabOnly[1] as 'StudyTab' | 'PracticeTab' | 'TestTab';
+    tab(name, { StudyTab: 'Home', PracticeTab: 'PracticeList', TestTab: 'TestHome' }[name]);
+    return true;
+  }
   const study = url.match(/demo\?study=([a-z0-9-]+)/);
   if (study) { tab('StudyTab', 'Category', { slug: study[1] }); return true; }
   const q = url.match(/demo\?(open|emit)=([A-Za-z0-9.]+)(?:&(?:id|payload)=([^&]*))?/);

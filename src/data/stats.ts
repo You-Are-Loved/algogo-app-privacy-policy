@@ -72,11 +72,11 @@ export function getPaywallFeatures(): PaywallFeature[] {
     },
     {
       icon: 'code-slash-outline',
-      text: `${s.algorithmProblems} algorithm problems — real Python runtime + live visualizations`,
+      text: `${s.algorithmProblems.toLocaleString('en-US')} algorithm problems — real Python runtime + live visualizations`,
     },
     {
       icon: 'git-network-outline',
-      text: `${s.systemDesignProblems} self-grading system-design problems`,
+      text: `${s.systemDesignProblems.toLocaleString('en-US')} self-grading system-design problems`,
     },
     {
       icon: 'chatbubbles-outline',
@@ -84,7 +84,7 @@ export function getPaywallFeatures(): PaywallFeature[] {
     },
     {
       icon: 'terminal-outline',
-      text: `${s.codingProblems} coding challenges in ${s.codingLanguages.join(', ').replace(/, ([^,]*)$/, ' & $1')}`,
+      text: `${s.codingProblems.toLocaleString('en-US')} coding challenges in ${s.codingLanguages.join(', ').replace(/, ([^,]*)$/, ' & $1')}`,
     },
     {
       icon: 'timer-outline',

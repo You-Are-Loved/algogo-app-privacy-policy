@@ -287,6 +287,16 @@ export const categoryColors: Record<string, { color: string; dark: string }> = {
   'cs-languages-runtimes':  { color: '#6366F1', dark: '#4F46E5' },
 };
 
+/**
+ * Line height for text that can run to several lines, a hair above the token
+ * value. Far down a long scroll view, layout rounding can leave a text box a
+ * tiny fraction of a point (about 0.0002) shorter than its lines need; with a
+ * whole-number line height iOS then drops the last line and clips the one
+ * before it mid-word. A fractional line height is always rounded up, so the
+ * last line fits. The difference is not visible.
+ */
+export const wrapSafe = (lineHeight: number) => lineHeight + 0.13;
+
 // Common styles
 export const commonStyles = StyleSheet.create({
   container: {

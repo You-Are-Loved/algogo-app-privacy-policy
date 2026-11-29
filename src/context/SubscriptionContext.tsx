@@ -11,6 +11,10 @@ interface SubscriptionContextType extends SubscriptionState {
   toggleDevSubscription: () => void;
   monthlyProductId: string;
   annualProductId: string;
+  /** True only for a real purchase or restore; the TestFlight unlock does not count. */
+  hasPurchase: boolean;
+  /** This install came from TestFlight, so Pro is unlocked for testing. */
+  isTestFlight: boolean;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType | null>(null);

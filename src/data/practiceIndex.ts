@@ -59,6 +59,9 @@ export interface PracticeItem {
 
 export const problemKey = (route: ProblemRoute, id: string) => `${route}:${id}`;
 
+/** Free accounts can open the first problems of each practice category; the rest need Pro. */
+export const FREE_LIMIT = 2;
+
 const CODE_TRACKS: (PracticeCategoryKey & CodeTrack)[] = ['javascript', 'swift', 'kotlin', 'node', 'python', 'java'];
 
 function build(): PracticeItem[] {

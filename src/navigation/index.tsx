@@ -32,6 +32,8 @@ import { ItemOutcome } from '../data/testMode';
 export type TabStackParamList = {
   Home: { contentType?: ContentType };
   Category: { slug: string };
+  /** A practice problem opened from a pattern article; back returns to the article. */
+  Problem: { problemId: string };
 };
 
 export type PracticeStackParamList = {
@@ -100,6 +102,11 @@ function StudyStackNavigator() {
       <StudyStack.Screen
         name="Category"
         component={CategoryScreen}
+        options={{ animation: 'slide_from_right' }}
+      />
+      <StudyStack.Screen
+        name="Problem"
+        component={ProblemScreen}
         options={{ animation: 'slide_from_right' }}
       />
     </StudyStack.Navigator>
@@ -184,9 +191,11 @@ function MainTabs() {
 
 export default function Navigation() {
   const { acceptedTermsVersion, hasSeenOnboarding } = useStore();
-  const { isSubscribed } = useSubscriptionContext();
+  // Onboarding (which ends on the paywall) is skipped only for a real
+  // purchase, so TestFlight and App Review installs still see it once.
+  const { hasPurchase } = useSubscriptionContext();
   const needsTermsAcceptance = acceptedTermsVersion < CURRENT_TERMS_VERSION;
-  const needsOnboarding = !hasSeenOnboarding && !isSubscribed;
+  const needsOnboarding = !hasSeenOnboarding && !hasPurchase;
 
   return (
     <NavigationContainer ref={navigationRef}>
