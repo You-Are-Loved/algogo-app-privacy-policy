@@ -113,6 +113,27 @@ export function useSubscription() {
     gracePeriodEndsAt: null,
   });
 
+  // TestFlight builds get Pro for free so testers can reach everything.
+  // Apple reports the environment an install came from: 'Sandbox' means
+  // TestFlight (App Review also runs in Sandbox), 'Production' means the App
+  // Store, 'Xcode' means a local build. This is never written to storage, so
+  // an App Store install on the same phone stays locked.
+  const [isTestFlight, setIsTestFlight] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || __DEV__) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const ExpoIAP = require('expo-iap');
+        const tx = await ExpoIAP.getAppTransactionIOS?.();
+        if (!cancelled && String(tx?.environment ?? '').toLowerCase() === 'sandbox') setIsTestFlight(true);
+      } catch (e) {
+        // No app transaction available (iOS 15, or Apple unreachable): stay locked.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   // Load saved subscription status
   useEffect(() => {
     const loadSubscription = async () => {
@@ -470,6 +491,8 @@ export function useSubscription() {
 
   return {
     ...state,
+    isSubscribed: state.isSubscribed || isTestFlight,
+    isTestFlight,
     purchase,
     restore,
     toggleDevSubscription,

@@ -22,6 +22,7 @@ import TestHomeScreen from '../screens/TestHomeScreen';
 import TestBuilderScreen from '../screens/TestBuilderScreen';
 import TestSessionScreen from '../screens/TestSessionScreen';
 import TestResultsScreen from '../screens/TestResultsScreen';
+import FeedScreen from '../screens/FeedScreen';
 
 import { useStore, CURRENT_TERMS_VERSION } from '../store/useStore';
 import { useSubscriptionContext } from '../context/SubscriptionContext';
@@ -60,6 +61,7 @@ export type TabParamList = {
   StudyTab: undefined;
   PracticeTab: undefined;
   TestTab: undefined;
+  FeedTab: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -167,6 +169,14 @@ function TestStackNavigator() {
   );
 }
 
+function FeedScene() {
+  return (
+    <TabScene>
+      <FeedScreen />
+    </TabScene>
+  );
+}
+
 function MainTabs() {
   // Labels, icons, the sliding indicator, and hiding-on-content all live in
   // AnimatedTabBar; the navigator just supplies the routes.
@@ -178,6 +188,7 @@ function MainTabs() {
       <Tab.Screen name="StudyTab" component={StudyStackNavigator} />
       <Tab.Screen name="PracticeTab" component={PracticeStackNavigator} />
       <Tab.Screen name="TestTab" component={TestStackNavigator} />
+      <Tab.Screen name="FeedTab" component={FeedScene} />
     </Tab.Navigator>
   );
 }

@@ -45,7 +45,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nav = (name: string, params?: any) => {
   if (navigationRef.isReady()) (navigationRef.navigate as any)(name, params);
 };
-const tab = (tabName: 'StudyTab' | 'PracticeTab' | 'TestTab', screen?: string, params?: any) =>
+const tab = (tabName: 'StudyTab' | 'PracticeTab' | 'TestTab' | 'FeedTab', screen?: string, params?: any) =>
   nav('MainTabs', screen ? { screen: tabName, params: { screen, params } } : { screen: tabName });
 
 // Each script is a list of (ms since start, action). Keep them short — the
@@ -196,6 +196,11 @@ export function handleDemoUrl(url: string | null | undefined): boolean {
   //   demo?open=<Screen>&id=<problemId>      open a practice screen directly
   //   demo?emit=<action>&payload=<url-encoded JSON>   fire any demo action
   //   demo?emit=part&payload=<chunk>         buffer a chunk; the next emit gets buffer + its payload
+  //   demo?study=<slug>                     open a study topic (pattern article)
+  //   demo?feed                             switch to the Feed tab
+  const study = url.match(/demo\?study=([a-z0-9-]+)/);
+  if (study) { tab('StudyTab', 'Category', { slug: study[1] }); return true; }
+  if (/demo\?feed\b/.test(url)) { tab('FeedTab'); return true; }
   const q = url.match(/demo\?(open|emit)=([A-Za-z0-9.]+)(?:&(?:id|payload)=([^&]*))?/);
   if (q) {
     let arg = q[3] ? decodeURIComponent(q[3]) : undefined;

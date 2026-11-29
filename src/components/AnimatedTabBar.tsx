@@ -35,6 +35,7 @@ const TAB_META: Record<
   StudyTab: { label: 'Study', icon: 'book-outline' },
   PracticeTab: { label: 'Practice', icon: 'code-slash-outline' },
   TestTab: { label: 'Interview', icon: 'stopwatch-outline' },
+  FeedTab: { label: 'Feed', icon: 'albums-outline' },
 };
 
 const BAR_HEIGHT = 60;

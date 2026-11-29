@@ -27,6 +27,8 @@ import CardsTab from '../components/CardsTab';
 import QuizTab from '../components/QuizTab';
 import VisualizeTab from '../components/VisualizeTab';
 import LearnTab from '../components/LearnTab';
+import ArticleTab from '../components/ArticleTab';
+import { articleFor } from '../data/articles';
 import UpgradeModal from '../components/UpgradeModal';
 import { useSubscriptionContext } from '../context/SubscriptionContext';
 
@@ -86,7 +88,7 @@ const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
   'analytics-outline': 'analytics-outline',
 };
 
-type TabType = 'learn' | 'visualize' | 'cards' | 'quiz';
+type TabType = 'article' | 'learn' | 'visualize' | 'cards' | 'quiz';
 
 const baseTabs: { id: TabType; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'learn', label: 'Learn', icon: 'book-outline' },
@@ -94,12 +96,15 @@ const baseTabs: { id: TabType; label: string; icon: keyof typeof Ionicons.glyphM
   { id: 'cards', label: 'Cards', icon: 'copy-outline' },
   { id: 'quiz', label: 'Quiz', icon: 'bulb-outline' },
 ];
+const articleTabMeta: (typeof baseTabs)[number] = { id: 'article', label: 'Article', icon: 'newspaper-outline' };
 
 export default function CategoryScreen() {
   const navigation = useNavigation();
   const route = useRoute<CategoryRouteProp>();
   const { slug } = route.params;
-  const [activeTab, setActiveTab] = useState<TabType>('learn');
+  // Patterns with a long-form article open on it; the older tabs stay one tap away.
+  const article = articleFor(slug);
+  const [activeTab, setActiveTab] = useState<TabType>(article ? 'article' : 'learn');
   useDemoAction('category.tab', useCallback((t: TabType) => setActiveTab(t), []));
   const { isSubscribed } = useSubscriptionContext();
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
@@ -132,7 +137,10 @@ export default function CategoryScreen() {
 
   const catColors = categoryColors[category.id] || { color: colors.primary, dark: colors.primaryDark };
   const hasVisualizations = categoryHasVisualizations(category);
-  const tabs = hasVisualizations ? baseTabs : baseTabs.filter(t => t.id !== 'visualize');
+  const studyTabs = hasVisualizations ? baseTabs : baseTabs.filter(t => t.id !== 'visualize');
+  const tabs = article ? [articleTabMeta, ...studyTabs] : studyTabs;
+  // Five tabs only fit as text; four keep their icons.
+  const compactTabs = tabs.length > 4;
 
   // Sliding selection pill. We measure the segmented control once it lays out,
   // split the inner width evenly across the tabs (they're all flex: 1), and
@@ -159,6 +167,15 @@ export default function CategoryScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
+      {article ? (
+        <View style={styles.compactHeader}>
+          <TouchableOpacity style={styles.compactBack} onPress={() => navigation.goBack()} hitSlop={10} accessibilityLabel="Back">
+            <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          </TouchableOpacity>
+          <Text style={styles.compactTitle} numberOfLines={1}>{category.name}</Text>
+          <View style={styles.compactBack} />
+        </View>
+      ) : (
       <Animated.View entering={FadeInDown.delay(100)} style={styles.header}>
         <TouchableOpacity
           style={styles.backArrow}
@@ -183,11 +200,12 @@ export default function CategoryScreen() {
           </View>
         </View>
       </Animated.View>
+      )}
 
       {/* Tabs */}
       <Animated.View
-        entering={FadeInDown.delay(200)}
-        style={styles.tabsContainer}
+        entering={FadeInDown.delay(article ? 0 : 200)}
+        style={[styles.tabsContainer, article && styles.tabsContainerCompact]}
         onLayout={(e) =>
           setBarSize({
             width: e.nativeEvent.layout.width,
@@ -212,17 +230,20 @@ export default function CategoryScreen() {
         {tabs.map((tab) => (
           <TouchableOpacity
             key={tab.id}
-            style={styles.tab}
+            style={[styles.tab, compactTabs && styles.tabCompact]}
             onPress={() => setActiveTab(tab.id)}
           >
-            <Ionicons
-              name={tab.icon}
-              size={20}
-              color={activeTab === tab.id ? catColors.color : colors.inkLight}
-            />
+            {!compactTabs && (
+              <Ionicons
+                name={tab.icon}
+                size={20}
+                color={activeTab === tab.id ? catColors.color : colors.inkLight}
+              />
+            )}
             <Text
               style={[
                 styles.tabText,
+                compactTabs && styles.tabTextCompact,
                 activeTab === tab.id && { color: catColors.color },
               ]}
             >
@@ -234,6 +255,16 @@ export default function CategoryScreen() {
 
       {/* Tab Content */}
       <View style={styles.tabContent}>
+        {activeTab === 'article' && article && (
+          <ArticleTab
+            category={category}
+            article={article}
+            catColors={catColors}
+            icon={iconMap[category.icon] || 'help-outline'}
+            hasVisualize={hasVisualizations}
+            onOpenTab={setActiveTab}
+          />
+        )}
         {activeTab === 'learn' && <LearnTab category={category} catColors={catColors} />}
         {activeTab === 'visualize' && <VisualizeTab category={category} catColors={catColors} />}
         {activeTab === 'cards' && <CardsTab category={category} catColors={catColors} />}
@@ -286,6 +317,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
+  },
+  compactHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  compactBack: {
+    width: 32,
+  },
+  compactTitle: {
+    flex: 1,
+    textAlign: 'center',
+    ...typography.headlineSmall,
+    color: colors.ink,
+  },
+  tabsContainerCompact: {
+    marginBottom: spacing.sm,
+  },
+  tabCompact: {
+    paddingVertical: 9,
+  },
+  tabTextCompact: {
+    fontSize: 13,
   },
   backArrow: {
     marginBottom: spacing.md,
