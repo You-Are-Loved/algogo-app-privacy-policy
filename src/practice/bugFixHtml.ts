@@ -29,6 +29,8 @@
  * code, or the user's saved draft.
  */
 
+import { EDITOR_CLIPBOARD_JS } from './editorClipboardJs';
+
 // The starter can be the user's saved draft, so it may hold anything. Besides
 // the template-literal escapes, `</script` would end the page's inline script
 // early and `<!--` can stop its real closing tag from counting; `<\/` and `<\!`
@@ -345,6 +347,8 @@ function insertAtCursor(text, cursorOffset) {
   editorView.focus();
 }
 
+${EDITOR_CLIPBOARD_JS}
+
 // --- RN -> WV bridge --------------------------------------------------------
 function handleHostMessage(rawData) {
   let msg;
@@ -361,6 +365,10 @@ function handleHostMessage(rawData) {
     resetEditor(msg.code);
   } else if (msg.type === 'insert') {
     insertAtCursor(msg.text, msg.cursorOffset);
+  } else if (msg.type === 'selectAll') {
+    selectAllInEditor();
+  } else if (msg.type === 'copy') {
+    sendTextForCopy();
   }
 }
 

@@ -15,6 +15,8 @@
  *             decide whether Reset needs to ask first.
  */
 
+import { EDITOR_CLIPBOARD_JS } from './editorClipboardJs';
+
 // The starter goes inside a template literal in an inline <script>. Besides
 // the template's own specials, every "<" is written as the escape \x3C: the
 // text can be a saved draft holding "</script>" or "<!--" (in a string or a
@@ -775,6 +777,8 @@ function insertAtCursor(text, cursorOffset) {
   editorView.focus();
 }
 
+${EDITOR_CLIPBOARD_JS}
+
 // --- RN -> WV bridge ---------------------------------------------------------
 function handleHostMessage(rawData) {
   let msg;
@@ -789,6 +793,10 @@ function handleHostMessage(rawData) {
     resetEditor(msg.code);
   } else if (msg.type === 'insert') {
     insertAtCursor(msg.text, msg.cursorOffset);
+  } else if (msg.type === 'selectAll') {
+    selectAllInEditor();
+  } else if (msg.type === 'copy') {
+    sendTextForCopy();
   }
 }
 

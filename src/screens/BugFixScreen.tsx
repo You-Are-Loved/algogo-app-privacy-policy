@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { EditorClipboardKeys, useEditorClipboard, DARK_EDITOR_KEYS } from '../components/EditorClipboardKeys';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { WebView, WebViewHandle, WebViewMessageEvent } from '../practice/webView';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -106,6 +107,7 @@ export function BugFixProblemView({
   keyboardVerticalOffset = 0,
 }: BugFixProblemViewProps) {
   const webRef = useRef<WebViewHandle>(null);
+  const clipboard = useEditorClipboard(webRef);
 
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [running, setRunning] = useState(false);
@@ -274,6 +276,7 @@ export function BugFixProblemView({
   const onMessage = (e: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(e.nativeEvent.data);
+      if (clipboard.handleMessage(msg)) return;
       if (msg.type === 'log') {
         console.log('[wv]', msg.level, msg.message);
         return;
@@ -447,6 +450,7 @@ export function BugFixProblemView({
               >
                 <Ionicons name="chevron-down" size={16} color="#d4d4f0" />
               </TouchableOpacity>
+              <EditorClipboardKeys clipboard={clipboard} keyStyle={styles.kbKey} look={DARK_EDITOR_KEYS} />
               {KEY_SHORTCUTS.map((s) => (
                 <TouchableOpacity
                   key={s.label}

@@ -34,6 +34,7 @@
  */
 
 import { REACT_HARNESS_SOURCE } from './reactHarness';
+import { EDITOR_CLIPBOARD_JS } from './editorClipboardJs';
 
 // The starter can be the user's saved draft, so it may hold anything. Besides
 // the template-literal escapes, `</script` would end the page's inline script
@@ -415,6 +416,8 @@ function insertAtCursor(text, cursorOffset) {
   editorView.focus();
 }
 
+${EDITOR_CLIPBOARD_JS}
+
 // --- RN -> WV bridge --------------------------------------------------------
 function handleHostMessage(rawData) {
   let msg;
@@ -425,6 +428,8 @@ function handleHostMessage(rawData) {
   else if (msg.type === 'mode') setMode(msg.mode);
   else if (msg.type === 'reset') resetEditor(msg.code);
   else if (msg.type === 'insert') insertAtCursor(msg.text, msg.cursorOffset);
+  else if (msg.type === 'selectAll') selectAllInEditor();
+  else if (msg.type === 'copy') sendTextForCopy();
 }
 window.addEventListener('message', (e) => { if (typeof e.data === 'string') handleHostMessage(e.data); });
 document.addEventListener('message', (e) => { if (typeof e.data === 'string') handleHostMessage(e.data); });
