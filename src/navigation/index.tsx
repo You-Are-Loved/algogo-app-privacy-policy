@@ -74,8 +74,11 @@ const TestStackNav = createNativeStackNavigator<TestStackParamList>();
 
 // Swipe back from the left edge only. From iOS 26, react-native-screens
 // defaults to a swipe anywhere on the screen, which fights the System
-// Design canvas drags and text selection in the code editors.
-const stackScreenOptions = { headerShown: false, fullScreenGestureEnabled: false } as const;
+// Design canvas drags and text selection in the code editors. Limiting the
+// swipe to the left 40 pt keeps edge swipe-back working; turning
+// fullScreenGestureEnabled off instead stopped swipe-back altogether in the
+// iOS 27 simulator.
+const stackScreenOptions = { headerShown: false, gestureResponseDistance: { end: 40 } } as const;
 
 // Eases each tab's content in when the tab gains focus. Done per-scene rather
 // than with the navigator's `animation` option: that one animates a shared
