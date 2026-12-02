@@ -443,9 +443,15 @@ export function useSubscription() {
 
       setState(prev => ({ ...prev, isLoading: true }));
 
-      // Try restorePurchases first (recommended method)
+      // Ask the App Store to sync first. A cancelled sign-in or a failed sync
+      // throws (expo-iap 6 no longer swallows it), so catch it on its own and
+      // still check the purchases StoreKit already has on the device.
       if (ExpoIAP.restorePurchases) {
-        await ExpoIAP.restorePurchases();
+        try {
+          await ExpoIAP.restorePurchases();
+        } catch (syncError) {
+          console.log('App Store sync failed, checking local purchases:', syncError);
+        }
       }
 
       // Then get available purchases

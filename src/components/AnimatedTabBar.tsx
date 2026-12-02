@@ -219,7 +219,11 @@ const styles = StyleSheet.create({
   },
   // Cool, faintly bluish wash so the glass reads crisp over warm content.
   glassWash: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: 'rgba(248,250,255,0.28)',
   },
   // Specular top edge — the "light catching the rim" of the glass.
