@@ -85,6 +85,22 @@ function parseIntroOffer(p: any): IntroOffer | null {
   return { mode, periodCount, periodUnit, display, amount };
 }
 
+/**
+ * True when getActiveSubscriptions() holds a Pro subscription the user is
+ * entitled to right now: active, or in Apple's billing grace period (the last
+ * renewal charge failed and Apple is retrying). A grace-period subscription's
+ * transaction has already expired, so getAvailablePurchases() leaves it out
+ * and only this list still carries it.
+ */
+function hasProEntitlement(activeSubs: any[] | null | undefined): boolean {
+  const now = Date.now();
+  return !!activeSubs?.some((sub: any) => {
+    if (!PRO_PRODUCT_IDS.includes(sub?.productId)) return false;
+    const graceEnd = sub?.renewalInfoIOS?.gracePeriodExpirationDate;
+    return sub.isActive === true || (typeof graceEnd === 'number' && graceEnd > now);
+  });
+}
+
 function normalizeProduct(p: any): ProductInfo {
   const rawAmount = typeof p.price === 'number'
     ? Math.round(p.price * 100) / 100
@@ -313,14 +329,23 @@ export function useSubscription() {
           console.log('Clear pending purchases error:', e);
         }
 
+        // Current Pro entitlements, including a subscription in billing grace
+        // (see hasProEntitlement). Read once; the grace notice below uses it too.
+        let activeSubs: any[] = [];
+        try {
+          activeSubs = (await ExpoIAP.getActiveSubscriptions(PRO_PRODUCT_IDS)) ?? [];
+        } catch (e) {
+          console.log('Active subscriptions error:', e);
+        }
+
         // Check for existing purchases - this is the source of truth for subscription status
         try {
           const purchases = await ExpoIAP.getAvailablePurchases();
           console.log('Available purchases:', purchases);
 
-          const hasActiveSubscription = purchases?.some(
-            (purchase: any) => PRO_PRODUCT_IDS.includes(purchase.productId)
-          );
+          const hasActiveSubscription =
+            hasProEntitlement(activeSubs) ||
+            !!purchases?.some((purchase: any) => PRO_PRODUCT_IDS.includes(purchase.productId));
 
           // In dev, don't downgrade an existing locally-set sub flag to false
           // when Apple returns no products (simulator has no Apple ID signed in).
@@ -338,13 +363,11 @@ export function useSubscription() {
           console.log('Get purchases error:', e);
         }
 
-        // Billing grace period: StoreKit keeps grace-period subs in
-        // currentEntitlements, so the check above already preserves Pro
-        // access. Here we detect that state so we can nudge the user to fix
-        // their payment method before the grace period ends and access lapses.
+        // Billing grace period: the entitlement check above keeps Pro access
+        // during grace. Here we detect that state so we can nudge the user to
+        // fix their payment method before the grace period ends and access lapses.
         try {
-          const activeSubs = await ExpoIAP.getActiveSubscriptions(PRO_PRODUCT_IDS);
-          const graceSub = activeSubs?.find((sub: any) => {
+          const graceSub = activeSubs.find((sub: any) => {
             const end = sub?.renewalInfoIOS?.gracePeriodExpirationDate;
             return typeof end === 'number' && end > Date.now();
           });
@@ -454,13 +477,22 @@ export function useSubscription() {
         }
       }
 
-      // Then get available purchases
-      const purchases = await ExpoIAP.getAvailablePurchases();
+      // Then check entitlements (which include a subscription in billing
+      // grace) and available purchases. If the purchases call fails but an
+      // entitlement was found, the restore still succeeds.
+      const activeSubs = await ExpoIAP.getActiveSubscriptions(PRO_PRODUCT_IDS).catch(() => []);
+      let purchases: any[] | null = null;
+      try {
+        purchases = await ExpoIAP.getAvailablePurchases();
+      } catch (purchasesError) {
+        if (!hasProEntitlement(activeSubs)) throw purchasesError;
+        console.log('Available purchases failed, using entitlements:', purchasesError);
+      }
       console.log('Restored purchases:', purchases);
 
-      const hasPro = purchases?.some(
-        (purchase: any) => PRO_PRODUCT_IDS.includes(purchase.productId)
-      );
+      const hasPro =
+        hasProEntitlement(activeSubs) ||
+        !!purchases?.some((purchase: any) => PRO_PRODUCT_IDS.includes(purchase.productId));
 
       setState(prev => ({
         ...prev,
