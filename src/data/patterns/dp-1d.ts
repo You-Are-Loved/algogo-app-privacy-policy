@@ -1,0 +1,296 @@
+import { Category } from '../../types';
+
+const category: Category = {
+  id: 'dp-1d',
+  name: '1-D Dynamic Programming',
+  slug: 'dp-1d',
+  description: 'Solve a problem from smaller prefixes of itself, storing one answer per index.',
+  icon: 'reorder-four-outline',
+  color: '#A55EEA',
+  colorDark: '#9149D6',
+  premium: true,
+  learnContent: [
+    {
+      id: 'dp1-intro',
+      title: 'What Is Dynamic Programming?',
+      content:
+        'Dynamic programming (DP) answers a problem from the answers to smaller versions of itself, and stores each smaller answer so it is computed once.\n\nIt helps when two things are true:\n• Overlapping subproblems: a plain recursion asks the same smaller question many times\n• Optimal substructure: the best answer is built from best answers to smaller questions\n\nIn 1-D DP the smaller versions are prefixes of the input (the first i items, or the first i steps), so one array with one value per index holds every stored answer.',
+      codeExample:
+        '// Ways to climb n stairs taking 1 or 2 steps at a time\nfunction waysNaive(n) {\n  if (n <= 1) return 1;\n  return waysNaive(n - 1) + waysNaive(n - 2); // repeats work\n}\n\nfunction waysMemo(n, memo = new Map()) {\n  if (n <= 1) return 1;\n  if (memo.has(n)) return memo.get(n); // solved before\n  const result = waysMemo(n - 1, memo) + waysMemo(n - 2, memo);\n  memo.set(n, result); // store before returning\n  return result;\n}\n// For n = 30 both return 1346269, but waysNaive makes\n// about 2.7 million calls and waysMemo makes 59.',
+    },
+    {
+      id: 'dp1-design',
+      title: 'Designing a DP in Five Steps',
+      content:
+        'Answer these in order before writing code:\n• State: what dp[i] means, in words\n• Recurrence: how dp[i] is built from smaller indexes\n• Base cases: values known without the recurrence\n• Order: fill so every cell dp[i] reads is ready\n• Answer: which cell holds the result\n\nHouse Robber (no two neighboring houses): dp[i] = the most cash from houses 0..i. Skip house i and keep dp[i-1], or rob it and add nums[i] to dp[i-2]. Fill left to right; the answer is dp[n-1].',
+      codeExample:
+        'function rob(nums) {\n  if (nums.length === 0) return 0;\n  // dp[i] = most cash from houses 0..i\n  const dp = new Array(nums.length).fill(0);\n  dp[0] = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    const skip = dp[i - 1];\n    const take = (i >= 2 ? dp[i - 2] : 0) + nums[i];\n    dp[i] = Math.max(skip, take);\n  }\n  return dp[nums.length - 1]; // the answer cell\n}\n// rob([2, 7, 9, 3, 1]) returns 12 (houses 0, 2 and 4)',
+    },
+    {
+      id: 'dp1-space',
+      title: 'Top-Down, Bottom-Up and O(1) Space',
+      content:
+        'Top-down (memoization): write the recurrence as a recursive function and cache results. Only the states actually reached are computed, but deep inputs can overflow the call stack.\n\nBottom-up (tabulation): fill the array from the base cases with a loop. No recursion, and the fill order is explicit.\n\nWhen dp[i] reads only the last one or two cells, keep just those values in variables. Space drops from O(n) to O(1). Keep the full array if you must recover which choices were made.',
+      codeExample:
+        '// cost[i] is paid when standing on step i. Start on step 0\n// or 1, climb 1 or 2 steps, reach the landing past the end.\nfunction minToll(cost) {\n  // cheapest totals standing on step i - 2 and step i - 1\n  let a = cost[0], b = cost[1];\n  for (let i = 2; i < cost.length; i++) {\n    [a, b] = [b, Math.min(a, b) + cost[i]];\n  }\n  return Math.min(a, b); // landing is one or two steps up\n}\n// minToll([10, 15, 20]) returns 15',
+    },
+    {
+      id: 'dp1-strings',
+      title: 'Prefix DP on Strings',
+      content:
+        'Strings work the same way: dp[i] describes the prefix s[0..i).\n\nDecode Ways (A = 1 ... Z = 26): the last letter of a decoding uses one digit or two. Add dp[i-1] when s[i-1] is not 0, and dp[i-2] when the last two digits form 10 to 26.\n\nWord Break: ok[i] is true when some ok[j] is true and s[j..i) is a dictionary word. ok[0] = true for the empty prefix. Limit j to the longest word length to keep the inner loop short.',
+      codeExample:
+        'function numDecodings(s) {\n  // prev = ways for the prefix one shorter, cur = ways so far\n  let prev = 1, cur = s[0] === \'0\' ? 0 : 1;\n  for (let i = 1; i < s.length; i++) {\n    let next = s[i] !== \'0\' ? cur : 0; // s[i] as one letter\n    const two = Number(s.slice(i - 1, i + 1));\n    if (s[i - 1] !== \'0\' && two <= 26) next += prev; // 10..26\n    [prev, cur] = [cur, next];\n  }\n  return cur;\n}\n// numDecodings("226") returns 3: BZ, VF, BBF',
+    },
+    {
+      id: 'dp1-lis',
+      title: 'Longest Increasing Subsequence',
+      content:
+        'Here the useful state is "ending at": dp[i] = the longest increasing subsequence that ends at index i. It reads every earlier j with nums[j] < nums[i], so the run is O(n^2), and the answer is the largest dp value, not the last one.\n\nThe O(n log n) method keeps tails[k] = the smallest last value of any increasing subsequence of length k + 1. tails stays sorted, so each new value binary searches its slot and either extends the longest one or lowers a tail. Only its length is meaningful: tails itself need not be a real subsequence.',
+      codeExample:
+        'function lengthOfLIS(nums) {\n  const tails = []; // tails[k]: smallest last value, length k+1\n  for (const x of nums) {\n    let lo = 0, hi = tails.length;\n    while (lo < hi) { // first slot with tails[slot] >= x\n      const mid = (lo + hi) >> 1;\n      if (tails[mid] < x) lo = mid + 1;\n      else hi = mid;\n    }\n    tails[lo] = x; // extend (lo == length) or replace\n  }\n  return tails.length;\n}\n// lengthOfLIS([10, 9, 2, 5, 3, 7, 101, 18]) returns 4',
+    },
+    {
+      id: 'dp1-tips',
+      title: 'Tips & Applications',
+      content:
+        'Classic 1-D families:\n• Counting: climbing stairs, domino tilings, decode ways\n• Jumps of up to k steps: min cost climbing stairs, best score with a window maximum\n• Take or skip with a gap: house robber, house robber II (run twice, once without each end), delete and earn (bucket by value, then rob)\n• Prefix splits: word break\n• Best ending at i: LIS, nesting envelopes, pair chains\n\nRelated patterns: Kadane\'s Algorithm (maximum subarray and maximum product subarray), 0/1 Knapsack (Dynamic Programming) and Unbounded Knapsack, 2-D Dynamic Programming for grid or two-index states, Longest Common Subsequence for two strings.\n\nTime: O(n) when each state reads a fixed number of cells, O(n^2) when it reads every earlier cell\nSpace: O(n), or O(1) with rolling variables',
+    },
+  ],
+  flashcards: [
+    { id: 'dp1-1', front: 'Dynamic Programming', back: 'Solve a problem from stored answers to smaller versions of itself, computing each smaller answer once.\n\nNeeds overlapping subproblems and optimal substructure.' },
+    { id: 'dp1-2', front: 'Overlapping Subproblems', back: 'A plain recursion reaches the same smaller question many times.\n\nExample: counting stairs ways calls ways(n - 2) from both ways(n) and ways(n - 1). Storing answers removes the repeats.' },
+    { id: 'dp1-3', front: 'Optimal Substructure', back: 'The best answer is built from best answers to smaller questions.\n\nExample: the best robbery of houses 0..i uses the best robbery of 0..i-1 or of 0..i-2.' },
+    { id: 'dp1-4', front: 'The five DP design questions', back: '1. State: what dp[i] means\n2. Recurrence\n3. Base cases\n4. Fill order\n5. Which cell is the answer' },
+    { id: 'dp1-5', front: 'Memoization (top-down)', back: 'Recursive function plus a cache (a dict, or @cache in Python).\n\nComputes only reachable states. Watch the recursion depth on long inputs.' },
+    { id: 'dp1-6', front: 'Tabulation (bottom-up)', back: 'Fill an array from the base cases upward with loops.\n\nNo recursion, explicit order, and easy to shrink to O(1) space.' },
+    { id: 'dp1-7', front: 'Shrinking O(n) space to O(1)', back: 'If dp[i] reads only dp[i-1] and dp[i-2], keep two variables and slide them forward.\n\nNot possible when dp[i] reads arbitrary earlier cells, or when choices must be reconstructed.' },
+    { id: 'dp1-8', front: 'Counting vs optimizing DP', back: 'Counting combines with + and starts from 1 way to do nothing.\n\nOptimizing combines with max or min and starts from 0 (or infinity for unreachable states).' },
+    { id: 'dp1-9', front: '"Best for prefix" vs "best ending at i"', back: 'Prefix state: answer is dp[n-1] (House Robber).\n\nEnding-at state: needed when extending depends on the last element (LIS); answer is max(dp).' },
+    { id: 'dp1-10', front: 'Patience sorting (tails array) for LIS', back: 'tails[k] = smallest last value of an increasing subsequence of length k + 1. Binary search each value\'s slot; append or replace.\n\nTime: O(n log n). The answer is len(tails).' },
+    { id: 'dp1-11', front: 'Strictly increasing vs non-decreasing LIS', back: 'Strict: bisect_left (an equal value replaces, never extends).\n\nNon-decreasing: bisect_right (an equal value can extend the subsequence).' },
+    { id: 'dp1-12', front: 'Why greedy fails on House Robber', back: 'Taking the richest house first fails on [3, 4, 3]: greedy gets 4, the best is 3 + 3 = 6.\n\nDP compares both choices at every house.' },
+    { id: 'dp1-13', front: 'DP vs backtracking', back: 'Need every solution listed: backtracking.\n\nNeed a count, a best value, or yes/no: DP, since it merges equal states instead of exploring each path.' },
+    { id: 'dp1-14', front: 'Python recursion limit and top-down DP', back: 'The default limit is about 1,000 frames, so @cache recursion over 10,000 indexes fails.\n\nUse a bottom-up loop for long inputs.' },
+    { id: 'dp1-15', front: 'Recovering the chosen items', back: 'Keep the full dp array. Walk back from the answer cell: at each i, check which option produced dp[i] (skip or take) and jump to that earlier cell.' },
+    { id: 'dp1-16', front: 'Climbing Stairs\n\nCount the different ways to climb n steps when each move goes up 1 or 2 steps.', back: 'ways[i] = ways[i-1] + ways[i-2], ways[0] = ways[1] = 1. Fibonacci numbers.\n\nTime: O(n), Space: O(1)' },
+    { id: 'dp1-17', front: 'Min Cost Climbing Stairs\n\nEach step charges a fee when you stand on it; starting on step 0 or 1 and climbing 1 or 2 at a time, reach the top as cheaply as possible.', back: 'dp[i] = cost[i] + min(dp[i-1], dp[i-2]). The top is one past the end: min(dp[n-1], dp[n-2]).\n\nTime: O(n), Space: O(1)' },
+    { id: 'dp1-18', front: 'House Robber\n\nChoose houses with the most total cash, never taking two neighbors.', back: 'dp[i] = max(dp[i-1], dp[i-2] + nums[i]). Two rolling variables.\n\nTime: O(n), Space: O(1)' },
+    { id: 'dp1-19', front: 'House Robber II\n\nThe same as House Robber, but the houses stand in a ring, so the first and last are neighbors.', back: 'Run the line version twice: without the last house, and without the first. Take the larger. One house: return it.\n\nTime: O(n), Space: O(1)' },
+    { id: 'dp1-20', front: 'Delete and Earn\n\nTaking value v earns v for every copy of v but deletes all copies of v - 1 and v + 1; maximize the points.', back: 'Bucket: points[v] = v * count(v). Neighboring values now conflict like neighboring houses, so run House Robber on points.\n\nTime: O(n + max value)' },
+    { id: 'dp1-21', front: 'Decode Ways\n\nCount how many letter messages (A = 1 ... Z = 26) encode to a given digit string.', back: 'ways[i] += ways[i-1] if s[i-1] != 0; ways[i] += ways[i-2] if the last two digits are 10..26.\n\nTime: O(n), Space: O(1)' },
+    { id: 'dp1-22', front: 'Word Break\n\nDecide whether a string can be split into a sequence of dictionary words, reusing words freely.', back: 'ok[i] = any(ok[j] and s[j:i] in words), ok[0] = True. Limit j to the longest word.\n\nTime: O(n * L^2) for longest word L, with a set' },
+    { id: 'dp1-23', front: 'Longest Increasing Subsequence\n\nFind the length of the longest strictly increasing subsequence (not necessarily contiguous).', back: 'O(n^2): dp[i] = 1 + max dp[j] over j < i with nums[j] < nums[i]; answer max(dp).\n\nO(n log n): tails array with binary search.' },
+    { id: 'dp1-24', front: 'Russian Doll Envelopes\n\nFind the most envelopes that can nest, each strictly smaller in width and height than the next.', back: 'Sort by width ascending, height descending, then strict LIS on heights. The descending tie-break stops equal widths from chaining.\n\nTime: O(n log n)' },
+    { id: 'dp1-25', front: 'Solving Questions With Brainpower\n\nQuestions come in a fixed order; solving question i earns points[i] but forces you to skip the next brainpower[i] questions. Maximize the total points.', back: 'Fill from the right: dp[i] = max(dp[i + 1], points[i] + dp[i + brainpower[i] + 1]), where any index past the end counts as 0. The answer is dp[0].\n\nTime: O(n), Space: O(n)' },
+    { id: 'dp1-26', front: 'Jump Game VI\n\nStart at index 0 and move forward 1 to k indexes per jump; the score is the sum of every value you land on, first and last included. Maximize the score at the last index.', back: 'dp[i] = nums[i] + max(dp[i-k..i-1]). Values can be negative, so the best landing in reach can still lose overall; no single jump is safe to commit to. Keep the window maximum in a monotonic deque of indexes.\n\nTime: O(n), Space: O(n)' },
+    { id: 'dp1-27', front: 'Number of Longest Increasing Subsequences\n\nCount how many strictly increasing subsequences have the maximum length.', back: 'For subsequences ending at i keep len[i] and cnt[i]. A longer extension from j resets cnt[i] = cnt[j]; an equal one adds cnt[j]. Sum cnt over the max length.\n\nTime: O(n^2)' },
+    { id: 'dp1-28', front: 'Maximum Length of Pair Chain\n\nPairs [a, b] chain when the next one starts after the previous ends; find the longest chain.', back: 'Sort by first value, then LIS-style dp[i] = 1 + max dp[j] with b_j < a_i, O(n^2).\n\nGreedy by end value also works in O(n log n).' },
+    { id: 'dp1-29', front: 'Maximum Profit in Job Scheduling\n\nChoose non-overlapping jobs, each with a start, end and profit, to maximize total profit.', back: 'Sort jobs by end. dp[i] = max(dp[i-1], profit_i + dp[last job ending by start_i]), found with binary search.\n\nTime: O(n log n)' },
+    { id: 'dp1-30', front: 'Domino Tiling of a 2 x n Board\n\nCount the ways to cover a 2 by n board with 1 by 2 dominoes.', back: 'The last column is one vertical domino (ways[n-1]) or the end of two stacked horizontal ones (ways[n-2]). Fibonacci again.\n\nTime: O(n), Space: O(1)' },
+  ],
+  quizQuestions: [
+    {
+      id: 'dp1-q1',
+      question: 'Which of these tasks is the most natural fit for 1-D dynamic programming?',
+      options: [
+        'Printing every way to climb n stairs',
+        'Counting the ways to climb n stairs',
+        'Finding the shortest route in a road network',
+        'Finding the k largest values in an array',
+      ],
+      correctAnswer: 1,
+      explanation: 'A count merges equal states, so each step is computed once in O(n). Printing every way must output exponentially many sequences, which is backtracking.',
+    },
+    {
+      id: 'dp1-q2',
+      question: 'House Robber on [2, 1, 1, 2]: what is the most cash without robbing two neighbors?',
+      options: ['3', '4', '5', '6'],
+      correctAnswer: 1,
+      explanation: 'dp = [2, 2, 3, 4]. Robbing houses 0 and 3 gives 2 + 2 = 4. Alternating houses (0 and 2) gives only 3.',
+    },
+    {
+      id: 'dp1-q3',
+      question: 'What are the time complexities of the ending-at-i LIS table and the tails-with-binary-search LIS method?',
+      options: ['O(n^2) and O(n)', 'O(n) and O(log n)', 'O(n^2) and O(n log n)', 'O(2^n) and O(n^2)'],
+      correctAnswer: 2,
+      explanation: 'The table compares each i with every earlier j, O(n^2). The tails method does one binary search per element, O(n log n).',
+    },
+    {
+      id: 'dp1-q4',
+      question: 'Why can House Robber run in O(1) extra space?',
+      options: [
+        'The answer is always stored in dp[0]',
+        'House values are never negative',
+        'The houses are processed in sorted order',
+        'dp[i] reads only dp[i - 1] and dp[i - 2]',
+      ],
+      correctAnswer: 3,
+      explanation: 'Since each cell looks back exactly two places, two rolling variables hold everything the next step needs.',
+    },
+    {
+      id: 'dp1-q5',
+      question: 'In Climbing Stairs with ways[i] = ways[i-1] + ways[i-2], what should ways[0] be?',
+      options: [
+        '0, because no step was taken',
+        '1, for the empty sequence of moves',
+        '2, because steps are of size 1 or 2',
+        'Undefined; the table starts at ways[1]',
+      ],
+      correctAnswer: 1,
+      explanation: 'There is exactly one way to be at the ground: do nothing. With ways[0] = 0, ways[2] would come out as 1 instead of 2.',
+    },
+    {
+      id: 'dp1-q6',
+      question: 'Why does House Robber II (houses in a ring) run the line version twice?',
+      options: [
+        'To scan the ring clockwise and counterclockwise',
+        'To average the two possible starting houses',
+        'Each run drops one end, so both are never taken',
+        'To handle houses with zero cash separately',
+      ],
+      correctAnswer: 2,
+      explanation: 'House 0 and house n - 1 are neighbors. One run excludes the last house, the other excludes the first, and the better of the two is the answer.',
+    },
+    {
+      id: 'dp1-q7',
+      question: 'Which step turns Delete and Earn into House Robber?',
+      options: [
+        'Bucket values into points[v] = v * count(v)',
+        'Sort nums and drop every duplicate value',
+        'Take the most frequent value first, repeatedly',
+        'Run LIS on the sorted list of values',
+      ],
+      correctAnswer: 0,
+      explanation: 'After bucketing, taking value v forbids v - 1 and v + 1, which are its neighbors in the points array, exactly like adjacent houses.',
+    },
+    {
+      id: 'dp1-q8',
+      question: 'How many ways can "2101" be decoded with A = 1 ... Z = 26?',
+      options: ['2', '3', '0', '1'],
+      correctAnswer: 3,
+      explanation: 'The 0 must pair with the 1 before it as 10, so the 2 stands alone and the last 1 stands alone: 2, 10, 1 (B J A). Every other split leaves a lone 0 or 01.',
+    },
+    {
+      id: 'dp1-q9',
+      question: 'In Decode Ways, where can the digit 0 legally appear in a decoding?',
+      options: [
+        'Anywhere, as its own letter',
+        'Only as the second digit of 10 or 20',
+        'Only at the start of the string',
+        'Only directly after another 0',
+      ],
+      correctAnswer: 1,
+      explanation: 'No letter maps to 0 or to codes such as 06, so a zero must be the second digit of 10 (J) or 20 (T). Any other zero makes the count 0.',
+    },
+    {
+      id: 'dp1-q10',
+      question: 'In Word Break, what does ok[i] mean, and what is ok[0]?',
+      options: [
+        's[:i] splits into words; ok[0] = True',
+        's[i] starts a word; ok[0] = False',
+        's[:i] is a single word; ok[0] = True',
+        'i words have been used; ok[0] = 0',
+      ],
+      correctAnswer: 0,
+      explanation: 'ok[i] records whether the prefix of length i can be split. The empty prefix trivially can, which lets the first word match from position 0.',
+    },
+    {
+      id: 'dp1-q11',
+      question: 'With dp[i] = length of the longest increasing subsequence ending at index i, where is the final answer?',
+      options: ['dp[n - 1]', 'dp[0]', 'The largest value in dp', 'The sum of all dp values'],
+      correctAnswer: 2,
+      explanation: 'The best subsequence can end anywhere. In [1, 2, 0] the LIS ends at index 1, while dp[2] = 1.',
+    },
+    {
+      id: 'dp1-q12',
+      question: 'The tails method for strictly increasing LIS runs on [3, 1, 4, 1, 5, 9, 2, 6]. What is tails at the end?',
+      options: ['[1, 4, 5, 9]', '[3, 4, 5, 9]', '[1, 2, 6, 9]', '[1, 2, 5, 6]'],
+      correctAnswer: 3,
+      explanation: 'tails goes [3], [1], [1, 4], [1, 4], [1, 4, 5], [1, 4, 5, 9], [1, 2, 5, 9], [1, 2, 5, 6]. Its length 4 is the answer, though [1, 2, 5, 6] is not itself a subsequence of the input.',
+    },
+    {
+      id: 'dp1-q13',
+      question: 'Which pair of properties signals that dynamic programming will help?',
+      options: [
+        'Overlapping subproblems, optimal substructure',
+        'Sorted input, all values distinct',
+        'An acyclic graph, positive edge weights',
+        'A greedy choice property, a small input',
+      ],
+      correctAnswer: 0,
+      explanation: 'Overlapping subproblems make storing answers worthwhile, and optimal substructure lets the best answer be assembled from the stored ones.',
+    },
+    {
+      id: 'dp1-q14',
+      question: 'Russian Doll Envelopes sorts by width ascending and, for equal widths, height descending, then runs LIS on heights. Why descending?',
+      options: [
+        'Equal widths then cannot chain in the height LIS',
+        'The tallest envelope is then processed first',
+        'It lets binary search skip equal heights',
+        'It makes every width strictly increasing',
+      ],
+      correctAnswer: 0,
+      explanation: 'Envelopes with the same width cannot nest. Listing their heights in decreasing order means a strictly increasing subsequence can pick at most one of them.',
+    },
+    {
+      id: 'dp1-q15',
+      question: 'What is an advantage of top-down memoization over bottom-up tabulation?',
+      options: [
+        'It always uses less memory than a table',
+        'It avoids all function call overhead',
+        'It computes only the states reached',
+        'It needs no base cases at all',
+      ],
+      correctAnswer: 2,
+      explanation: 'The recursion visits only the states the answer depends on. It still stores those states and pays for calls and stack depth.',
+    },
+    {
+      id: 'dp1-q16',
+      question: 'A Python solution using @cache raises RecursionError for n = 50,000. What is the usual fix?',
+      options: [
+        'Give @cache a larger maxsize',
+        'Replace @cache with a plain dict',
+        'Sort the input first',
+        'Rewrite it as a bottom-up loop',
+      ],
+      correctAnswer: 3,
+      explanation: 'The error comes from call depth, not the cache. A loop that fills the table from the base cases uses no recursion at all.',
+    },
+    {
+      id: 'dp1-q17',
+      question: 'Why does "always rob the richest remaining house" fail for House Robber?',
+      options: [
+        'It never fails; the greedy is optimal',
+        'On [3, 4, 3] it takes 4 and misses 3 + 3 = 6',
+        'It fails only when house values repeat',
+        'It fails only when the houses form a ring',
+      ],
+      correctAnswer: 1,
+      explanation: 'Taking 4 blocks both neighbors. DP compares skipping and taking at every house and finds 6.',
+    },
+    {
+      id: 'dp1-q18',
+      question: 'How many ways are there to climb 6 stairs taking 1 or 2 steps at a time?',
+      options: ['8', '12', '21', '13'],
+      correctAnswer: 3,
+      explanation: 'ways for 1 to 6 stairs: 1, 2, 3, 5, 8, 13. Each value is the sum of the two before it.',
+    },
+    {
+      id: 'dp1-q19',
+      question: 'Min Cost Climbing Stairs (start on step 0 or 1, climb 1 or 2 steps, pay cost[i] on every step you stand on) with cost = [1, 100, 1, 1, 100, 1]: what is the cheapest total to reach the top?',
+      options: ['4', '3', '5', '6'],
+      correctAnswer: 0,
+      explanation: 'dp = [1, 100, 2, 3, 102, 4] and the top is min(dp[5], dp[4]) = 4: stand on steps 0, 2, 3 and 5. Steps 1 and 4 cost 100, so a cheap route must use all four 1s.',
+    },
+    {
+      id: 'dp1-q20',
+      question: 'Delete and Earn on [2, 2, 3, 3, 3, 4]: what is the maximum number of points?',
+      options: ['8', '12', '9', '10'],
+      correctAnswer: 2,
+      explanation: 'points = [0, 0, 4, 9, 4]. Taking all the 3s earns 9 and deletes the 2s and the 4; taking the 2s and the 4 earns only 8.',
+    },
+  ],
+};
+
+export default category;

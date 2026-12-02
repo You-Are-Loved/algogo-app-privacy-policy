@@ -88,6 +88,10 @@ const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
   'analytics-outline': 'analytics-outline',
 };
 
+/** Mapped name, or the icon itself when a category already uses an Ionicons name. */
+const categoryIcon = (icon: string): keyof typeof Ionicons.glyphMap =>
+  iconMap[icon] ?? (icon in Ionicons.glyphMap ? (icon as keyof typeof Ionicons.glyphMap) : 'help-outline');
+
 type TabType = 'article' | 'learn' | 'visualize' | 'cards' | 'quiz';
 
 const baseTabs: { id: TabType; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -179,7 +183,7 @@ export default function CategoryScreen() {
         <View style={styles.headerContent}>
           <View style={[styles.categoryIcon, { backgroundColor: `${catColors.color}20` }]}>
             <Ionicons
-              name={iconMap[category.icon] || 'help-outline'}
+              name={categoryIcon(category.icon)}
               size={32}
               color={catColors.color}
             />

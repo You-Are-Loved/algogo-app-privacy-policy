@@ -1,6 +1,8 @@
 import { Category } from '../types';
+import { addedPatterns } from './patterns';
 
-export const categories: Category[] = [
+/** The original 19 patterns; see `categories` at the bottom for the Study list. */
+const originalPatterns: Category[] = [
   {
     id: 'sliding-window',
     name: 'Sliding Window',
@@ -937,7 +939,7 @@ export const categories: Category[] = [
       { id: 'cs-14', front: 'Set Mismatch\n\nGiven an array representing a set which should contain numbers 1 to n, but one number appears twice and one is missing, find both numbers.', back: 'One duplicate, one missing.\n\nCyclic sort → find wrong position.\nDuplicate = value there, Missing = expected value.' },
       { id: 'cs-15', front: 'Cyclic Sort Key Recognition', back: 'Keywords: "range 1 to n", "find missing", "find duplicate", "continuous integers"\n\nO(1) space requirement is a hint!' },
       { id: 'cs-16', front: 'Rearrange Array So arr[i] = i\n\nGiven an array of size n containing values in [0, n-1] and -1 placeholders, rearrange it so that arr[i] = i wherever possible; positions with no matching value hold -1.', back: 'Cyclic sort with -1 as the "skip" value: while arr[i] != -1 and arr[i] != i, swap arr[i] to index arr[i].\n\nSlots that never receive their value stay -1.\n\nO(n) time, O(1) space.' },
-      { id: 'cs-17', front: 'Couples Holding Hands\n\nGiven n couples sitting in 2n seats where each couple should sit together, find the minimum number of swaps to arrange all couples next to each other.', back: 'Cyclic sort variant. Couple i should be at positions 2i, 2i+1.\n\nSwap misplaced people to their partner\'s position.\n\nMinimum swaps = cycles.' },
+      { id: 'cs-17', front: 'Couples Holding Hands\n\nGiven n couples sitting in 2n seats where each couple should sit together, find the minimum number of swaps to arrange all couples next to each other.', back: 'Couples (2k, 2k+1) can end up on any couch. Treat each couch as a node and join the two couches that hold the halves of a couple: a cycle of k couches needs k - 1 swaps.\n\nMinimum swaps = couples - cycles. Greedy version: for each couch, swap the first person\'s partner into the second seat and count the swaps.' },
       { id: 'cs-18', front: 'Find Two Missing Numbers\n\nGiven an array of n distinct integers taken from the range [1, n+2], find the two numbers from that range that are missing.', back: 'Cyclic sort into an array of size n+2 (treat the last two slots as empty). Place each value at index value-1.\n\nAfter the pass, the two indices i where nums[i] != i+1 give the missing values i+1.\n\nTime: O(n), Space: O(1) extra beyond the two spare slots.' },
       { id: 'cs-19', front: 'Duplicate Number Without Modifying Array\n\nGiven an array of n+1 integers in range [1, n], find the duplicate number without modifying the array and using only constant extra space.', back: 'Can\'t use cyclic sort directly. Use Floyd\'s cycle detection!\n\nTreat values as next pointers. Duplicate creates cycle.' },
       { id: 'cs-20', front: 'Index as Hash Key Trick', back: 'Mark visited by negating: nums[abs(num)-1] *= -1.\n\nSecond visit to same index = duplicate.\n\nPositive indices = missing numbers.' },
@@ -1230,10 +1232,10 @@ export const categories: Category[] = [
       },
       {
         id: 'llr-q9',
-        question: 'For "Palindrome Linked List" in O(1) space, what\'s the approach?',
-        options: ['Use recursion', 'Copy to array and two pointers', 'Find middle, reverse second half, compare', 'Use a hash set'],
-        correctAnswer: 2,
-        explanation: 'Find middle using slow-fast pointers. Reverse the second half in place. Compare first and second halves. Optionally restore the list. O(n) time, O(1) space.'
+        question: 'Palindrome Linked List: after reversing the second half of 1 → 2 → 3 → 2 → 1 (the half that starts after the middle node 3), what do you compare?',
+        options: ['1 → 2 → 3 against 1 → 2 → 3', '1 → 2 against 1 → 2', '1 → 2 → 3 against 3 → 2 → 1', '2 → 1 against 1 → 2'],
+        correctAnswer: 1,
+        explanation: 'The reversed second half is 1 → 2. Walk it alongside the head until it runs out: 1 = 1, 2 = 2, so the list is a palindrome. The middle node of an odd-length list needs no partner. O(n) time, O(1) space.'
       },
       {
         id: 'llr-q10',
@@ -3590,14 +3592,14 @@ export const categories: Category[] = [
       {
         id: 'bt-q2',
         question: 'What is the time complexity of generating all subsets?',
-        options: ['O(n)', 'O(n²)', 'O(2^n)', 'O(n!)'],
+        options: ['O(n²)', 'O(2^n)', 'O(n × 2^n)', 'O(n!)'],
         correctAnswer: 2,
         explanation: 'There are 2^n subsets (each element included or not). Generating each takes O(n) to copy, so O(n × 2^n) total.'
       },
       {
         id: 'bt-q3',
         question: 'What is the time complexity of generating all permutations?',
-        options: ['O(n)', 'O(2^n)', 'O(n!)', 'O(n²)'],
+        options: ['O(n!)', 'O(2^n)', 'O(n × n!)', 'O(n²)'],
         correctAnswer: 2,
         explanation: 'There are n! permutations. Each takes O(n) to generate, giving O(n × n!) total time complexity.'
       },
@@ -4170,3 +4172,59 @@ export const getCategoryBySlug = (slug: string): Category | undefined => {
 export const getCategoryById = (id: string): Category | undefined => {
   return categories.find(cat => cat.id === id);
 };
+
+/**
+ * Study list order, so each pattern builds on ones above it: array techniques
+ * (greedy last, before the graph patterns that rely on greedy proofs), linked
+ * lists, stacks, searching, trees, heaps, backtracking, graphs, then dynamic
+ * programming from the general 1-D and 2-D methods to the classic families.
+ * Free vs Pro is set per pattern (`premium`), not by position.
+ */
+const STUDY_ORDER = [
+  'sliding-window',
+  'two-pointers',
+  'arrays-hashing',
+  'prefix-sums',
+  'kadanes',
+  'merge-intervals',
+  'cyclic-sort',
+  'greedy',
+  'fast-slow-pointers',
+  'linked-list-reversal',
+  'stack',
+  'monotonic-stack',
+  'binary-search',
+  'tree-bfs',
+  'tree-dfs',
+  'trie',
+  'segment-tree',
+  'top-k-elements',
+  'two-heaps',
+  'k-way-merge',
+  'subsets',
+  'backtracking',
+  'graphs',
+  'island-matrix',
+  'topological-sort',
+  'union-find',
+  'dijkstra',
+  'prims-mst',
+  'kruskals-mst',
+  'dp-1d',
+  'dp-2d',
+  'knapsack-dp',
+  'unbounded-knapsack',
+  'lcs-dp',
+  'palindromes-dp',
+  'bitwise-xor',
+  'math-geometry',
+];
+
+const byId = new Map([...originalPatterns, ...addedPatterns].map((c) => [c.id, c]));
+const rank = (id: string) => {
+  const i = STUDY_ORDER.indexOf(id);
+  return i === -1 ? STUDY_ORDER.length : i;
+};
+
+/** Every algorithm pattern, in Study list order (anything unlisted goes last). */
+export const categories: Category[] = [...byId.values()].sort((a, b) => rank(a.id) - rank(b.id));

@@ -24,6 +24,47 @@ import Animated, {
 import { colors, spacing, borderRadius, typography } from '../theme';
 import { Category } from '../types';
 import DiagramVisualization from './DiagramVisualization';
+import { VizProps } from './viz/shared';
+import HashingViz from './viz/HashingViz';
+import PrefixSumViz from './viz/PrefixSumViz';
+import KadaneViz from './viz/KadaneViz';
+import StackViz from './viz/StackViz';
+import GreedyViz from './viz/GreedyViz';
+import MathGeometryViz from './viz/MathGeometryViz';
+import TrieViz from './viz/TrieViz';
+import SegmentTreeViz from './viz/SegmentTreeViz';
+import UnionFindViz from './viz/UnionFindViz';
+import GraphTraversalViz from './viz/GraphTraversalViz';
+import DijkstraViz from './viz/DijkstraViz';
+import PrimViz from './viz/PrimViz';
+import KruskalViz from './viz/KruskalViz';
+import DP1DViz from './viz/DP1DViz';
+import DP2DViz from './viz/DP2DViz';
+import UnboundedKnapsackViz from './viz/UnboundedKnapsackViz';
+import LCSViz from './viz/LCSViz';
+import PalindromeViz from './viz/PalindromeViz';
+
+// Animations for the patterns added after the original 19, one file each in ./viz.
+const ADDED_PATTERN_VIZ: Record<string, React.ComponentType<VizProps>> = {
+  'arrays-hashing': HashingViz,
+  'prefix-sums': PrefixSumViz,
+  'kadanes': KadaneViz,
+  'stack': StackViz,
+  'greedy': GreedyViz,
+  'math-geometry': MathGeometryViz,
+  'trie': TrieViz,
+  'segment-tree': SegmentTreeViz,
+  'union-find': UnionFindViz,
+  'graphs': GraphTraversalViz,
+  'dijkstra': DijkstraViz,
+  'prims-mst': PrimViz,
+  'kruskals-mst': KruskalViz,
+  'dp-1d': DP1DViz,
+  'dp-2d': DP2DViz,
+  'unbounded-knapsack': UnboundedKnapsackViz,
+  'lcs-dp': LCSViz,
+  'palindromes-dp': PalindromeViz,
+};
 
 const { width } = Dimensions.get('window');
 const CELL_SIZE = 44;
@@ -2143,7 +2184,9 @@ export default function VisualizeTab({ category, catColors }: VisualizeTabProps)
         return <KnapsackViz catColors={catColors} />;
       case 'monotonic-stack':
         return <MonotonicStackViz catColors={catColors} />;
-      default:
+      default: {
+        const AddedViz = ADDED_PATTERN_VIZ[category.id];
+        if (AddedViz) return <AddedViz catColors={catColors} />;
         // Check if category has visualization data (for System Design, iOS, Android)
         if (category.visualizations && category.visualizations.length > 0) {
           return (
@@ -2161,6 +2204,7 @@ export default function VisualizeTab({ category, catColors }: VisualizeTabProps)
             </Text>
           </View>
         );
+      }
     }
   };
 

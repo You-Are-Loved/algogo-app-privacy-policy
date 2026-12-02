@@ -9157,7 +9157,8 @@ import { problems as algosA4 } from './more/algos-a4';
 import { problems as algosA5 } from './more/algos-a5';
 import { problems as algosA6 } from './more/algos-a6';
 import { problems as algosA7 } from './more/algos-a7';
-blind75.push(...algosA1, ...algosA2, ...algosA3, ...algosA4, ...algosA5, ...algosA6, ...algosA7);
+import { problems as algosA8 } from './more/algos-a8';
+blind75.push(...algosA1, ...algosA2, ...algosA3, ...algosA4, ...algosA5, ...algosA6, ...algosA7, ...algosA8);
 
 // Group by topic for filter UI
 export const blind75Topics: string[] = Array.from(

@@ -245,6 +245,10 @@ const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
   'mail-outline': 'mail-outline',
 };
 
+/** Mapped name, or the icon itself when a category already uses an Ionicons name. */
+const categoryIcon = (icon: string): keyof typeof Ionicons.glyphMap =>
+  iconMap[icon] ?? (icon in Ionicons.glyphMap ? (icon as keyof typeof Ionicons.glyphMap) : 'help-outline');
+
 export default function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<HomeRouteProp>();
@@ -418,7 +422,7 @@ export default function HomeScreen() {
           )}
           <View style={[styles.categoryIcon, { backgroundColor: `${catColors.color}20` }]}>
             <Ionicons
-              name={iconMap[category.icon] || 'help-outline'}
+              name={categoryIcon(category.icon)}
               size={24}
               color={isLocked ? colors.inkLighter : catColors.color}
             />

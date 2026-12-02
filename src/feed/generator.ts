@@ -689,12 +689,20 @@ export class FeedGenerator {
     });
   }
 
-  /** A flashcard question paired with either its own answer or a neighbour's. */
+  /**
+   * A flashcard question paired with either its own answer or one from another
+   * topic in the same track. Not from the same topic: cards within one pattern
+   * often share an approach, so a "wrong" answer taken from a sibling card can
+   * actually fit the question.
+   */
   private truth(): Build | null {
     const type = this.pickType((t) => (this.truthBags.get(t)?.size ?? 0) > 0);
     const e = type && this.truthBags.get(type)!.draw();
     if (!e) return null;
-    const others = e.cat.flashcards.filter((f) => f.id !== e.item.id && f.back !== e.item.back && f.back.length <= 340);
+    const others = this.cats
+      .filter((c) => c.id !== e.cat.id && this.typeOf.get(c.id) === type)
+      .flatMap((c) => c.flashcards)
+      .filter((f) => f.back !== e.item.back && f.back.length <= 340);
     const honest = Math.random() < 0.5 || !others.length;
     const shown = honest ? e.item.back : any(others).back;
     return (level) => {

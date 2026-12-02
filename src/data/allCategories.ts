@@ -162,6 +162,25 @@ const algorithmCategoriesWithAnimatedVisualizations = [
   'backtracking',
   'knapsack-dp',
   'monotonic-stack',
+  // Added after the original 19; their animations live in src/components/viz.
+  'arrays-hashing',
+  'prefix-sums',
+  'kadanes',
+  'stack',
+  'greedy',
+  'math-geometry',
+  'trie',
+  'segment-tree',
+  'union-find',
+  'graphs',
+  'dijkstra',
+  'prims-mst',
+  'kruskals-mst',
+  'dp-1d',
+  'dp-2d',
+  'unbounded-knapsack',
+  'lcs-dp',
+  'palindromes-dp',
 ];
 
 // Check if category has visualizations (algorithm animations OR diagram data)
@@ -178,7 +197,7 @@ export const categoryHasVisualizations = (category: Category): boolean => {
 export const contentTypeInfo = {
   algorithms: {
     title: 'Algorithm Patterns',
-    subtitle: 'Master 19 essential patterns',
+    subtitle: `Master ${algorithmCategories.length} essential patterns`,
     icon: 'code-slash',
     color: '#8B5CF6', // purple
   },

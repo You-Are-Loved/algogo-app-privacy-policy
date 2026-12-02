@@ -18,6 +18,25 @@ import a_tree_bfs from './tree-bfs';
 import a_tree_dfs from './tree-dfs';
 import a_two_heaps from './two-heaps';
 import a_two_pointers from './two-pointers';
+// Added after the original 19
+import a_arrays_hashing from './arrays-hashing';
+import a_prefix_sums from './prefix-sums';
+import a_kadanes from './kadanes';
+import a_stack from './stack';
+import a_greedy from './greedy';
+import a_math_geometry from './math-geometry';
+import a_trie from './trie';
+import a_segment_tree from './segment-tree';
+import a_union_find from './union-find';
+import a_graphs from './graphs';
+import a_dijkstra from './dijkstra';
+import a_prims_mst from './prims-mst';
+import a_kruskals_mst from './kruskals-mst';
+import a_dp_1d from './dp-1d';
+import a_dp_2d from './dp-2d';
+import a_unbounded_knapsack from './unbounded-knapsack';
+import a_lcs_dp from './lcs-dp';
+import a_palindromes_dp from './palindromes-dp';
 
 const all: PatternArticle[] = [
   a_backtracking,
@@ -39,6 +58,24 @@ const all: PatternArticle[] = [
   a_tree_dfs,
   a_two_heaps,
   a_two_pointers,
+  a_arrays_hashing,
+  a_prefix_sums,
+  a_kadanes,
+  a_stack,
+  a_greedy,
+  a_math_geometry,
+  a_trie,
+  a_segment_tree,
+  a_union_find,
+  a_graphs,
+  a_dijkstra,
+  a_prims_mst,
+  a_kruskals_mst,
+  a_dp_1d,
+  a_dp_2d,
+  a_unbounded_knapsack,
+  a_lcs_dp,
+  a_palindromes_dp,
 ];
 
 const bySlug: Record<string, PatternArticle> = Object.fromEntries(all.map((a) => [a.slug, a]));
