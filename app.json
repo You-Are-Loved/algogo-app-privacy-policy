@@ -7,10 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.raidea.algogo",
@@ -24,7 +20,6 @@
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#F6F7FB"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.raidea.algogo"
     },
@@ -34,7 +29,14 @@
     "plugins": [
       "expo-iap",
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF"
+        }
+      ]
     ],
     "extra": {
       "eas": {
