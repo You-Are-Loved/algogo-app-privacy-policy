@@ -121,7 +121,7 @@ export default function CodeBlock({ code, color, label = 'Example Code', title, 
   // Long lines scroll sideways. iOS only shows the scroll bar while scrolling,
   // so when a line is wider than the block a soft fade on the right edge says
   // there is more, and it goes away once the reader scrolls to the end.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [viewWidth, setViewWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
   const [atEnd, setAtEnd] = useState(false);

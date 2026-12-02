@@ -57,7 +57,7 @@ export default function PracticeSearch({
 }: Props) {
   const [query, setQuery] = useState('');
   const [mounted, setMounted] = useState(visible);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const progress = useSharedValue(0);
   const insets = useSafeAreaInsets();
 

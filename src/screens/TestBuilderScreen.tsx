@@ -97,7 +97,7 @@ export default function TestBuilderScreen() {
     return createBlankTemplate();
   });
   const [topicPickerKind, setTopicPickerKind] = useState<SectionKind | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useDemoAction('builder.scroll', useCallback((y: number) => scrollRef.current?.scrollTo({ y, animated: true }), []));
 
   useDemoAction('builder.reset', useCallback(() => setTemplate(createBlankTemplate()), []));

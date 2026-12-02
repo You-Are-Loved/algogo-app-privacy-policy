@@ -14,7 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { WebView, WebViewHandle, WebViewMessageEvent } from '../practice/webView';
 import * as FileSystem from 'expo-file-system/legacy';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -89,7 +89,7 @@ export function ReactProblemView({
   onBack,
   keyboardVerticalOffset = 0,
 }: ReactProblemViewProps) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebViewHandle>(null);
 
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [running, setRunning] = useState(false);

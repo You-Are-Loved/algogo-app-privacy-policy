@@ -13,7 +13,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { WebView, WebViewHandle, WebViewMessageEvent } from '../practice/webView';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { colors, spacing, borderRadius, typography, shadows } from '../theme';
@@ -100,7 +100,7 @@ export function AlgorithmProblemView({
   onBack,
   keyboardVerticalOffset = 0,
 }: AlgorithmProblemViewProps) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebViewHandle>(null);
 
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [running, setRunning] = useState(false);

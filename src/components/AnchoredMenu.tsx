@@ -76,7 +76,7 @@ const EDGE_INSET = spacing.md;
 
 /** Measures a trigger in window coordinates so the menu can anchor to it. */
 export function useAnchor() {
-  const ref = useRef<View>(null);
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const measure = useCallback((then: () => void) => {
     ref.current?.measureInWindow((x, y, width, height) => {

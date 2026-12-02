@@ -36,7 +36,8 @@
         {
           "backgroundColor": "#FFFFFF"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

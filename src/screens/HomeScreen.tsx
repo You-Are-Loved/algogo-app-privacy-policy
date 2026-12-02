@@ -286,7 +286,7 @@ export default function HomeScreen() {
   const [activeTrack, setActiveTrack] = useState<ContentType>(
     route.params?.contentType || 'algorithms'
   );
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useDemoAction('home.scroll', useCallback((y: number) => scrollRef.current?.scrollTo({ y, animated: true }), []));
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);

@@ -82,7 +82,7 @@ export default function TestSessionScreen() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   // Window-Y of the question area — the embedded problem views need it so
   // their KeyboardAvoidingView accounts for the session header above them.
-  const contentRef = useRef<View>(null);
+  const contentRef = useRef<React.ComponentRef<typeof View>>(null);
   const [contentTopOffset, setContentTopOffset] = useState(0);
 
   // Refs mirror state the 1s timer callback needs without stale closures.

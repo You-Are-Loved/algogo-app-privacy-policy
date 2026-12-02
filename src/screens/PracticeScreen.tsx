@@ -501,7 +501,7 @@ export default function PracticeScreen() {
                   );
                 })}
               </View>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }) => {
             const locked = !isSubscribed && item.number > FREE_LIMIT;

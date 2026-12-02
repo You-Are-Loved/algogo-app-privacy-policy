@@ -2,7 +2,7 @@
 // time and dealt without end by the offline generator for the role the user
 // picked. The header row (role chip, streak, today) floats above the pages.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, useWindowDimensions, ScrollView, ViewToken } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Pressable, useWindowDimensions, ScrollView, ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -93,7 +93,7 @@ export default function FeedScreen() {
     if (generator.current) setItems((prev) => [...prev, ...generator.current!.next(BATCH)]);
   }, []);
 
-  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const index = viewableItems[0]?.index;
     if (index != null) setActive(index);
   }).current;
