@@ -34,7 +34,7 @@ const algorithmProblems: Record<string, PracticeItem> = Object.fromEntries(
  * way the problem sheet sets its examples, at the size of the sentence around
  * it, and a code span never breaks across lines at its own spaces.
  */
-function RichText({ text, style, codeSize = 13 }: { text: string; style?: object; codeSize?: number }) {
+export function RichText({ text, style, codeSize = 13 }: { text: string; style?: object; codeSize?: number }) {
   const parts = useMemo(() => text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).filter(Boolean), [text]);
   return (
     <Text style={style}>

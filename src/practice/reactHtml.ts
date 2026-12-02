@@ -22,12 +22,30 @@
  *   { type: 'preview', name, props, setup }     -> { type: 'previewResult', ok, error }
  *   { type: 'mode', mode: 'code'|'preview' }
  *   { type: 'reset', code } / { type: 'insert', text, cursorOffset }
+ *
+ * Bridge (WV -> RN), unprompted:
+ *   { type: 'ready' }          once the editor and the warm sandbox are up
+ *   { type: 'change', code }   the whole editor text, on every edit. RN saves
+ *                              it as a draft.
+ *   { type: 'log', level, message } / { type: 'error', error }
+ *
+ * `starter` is whatever the editor should open with: the problem's starter
+ * code, or the user's saved draft.
  */
 
 import { REACT_HARNESS_SOURCE } from './reactHarness';
 
+// The starter can be the user's saved draft, so it may hold anything. Besides
+// the template-literal escapes, `</script` would end the page's inline script
+// early and `<!--` can stop its real closing tag from counting; `<\/` and `<\!`
+// read back as `</` and `<!` inside the literal, so the editor text is unchanged.
 const escapeForTemplate = (s: string) =>
-  s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$/g, '\\$')
+    .replace(/<\/(script)/gi, '<\\/$1')
+    .replace(/<!--/g, '<\\!--');
 
 interface BuildArgs {
   starter: string;
@@ -182,9 +200,18 @@ async function initEditor() {
       oneDark,
       EditorView.theme({ '&': { backgroundColor: '#1e1e2e' } }),
       EditorView.lineWrapping,
+      EditorView.updateListener.of((u) => { if (u.docChanged) postChange(); }),
     ],
   });
   editorView = new EditorView({ state: startState, parent: document.getElementById('editor') });
+}
+
+// --- Saving work -------------------------------------------------------------
+// The host keeps the editor text on the device. Every edit posts the whole
+// text at once (a few KB, cheap); the host decides when to write it to
+// storage, so nothing typed just before leaving the screen is lost.
+function postChange() {
+  if (editorView) send({ type: 'change', code: editorView.state.doc.toString() });
 }
 
 // --- Sandbox frame -----------------------------------------------------------
@@ -392,8 +419,9 @@ function insertAtCursor(text, cursorOffset) {
 function handleHostMessage(rawData) {
   let msg;
   try { msg = JSON.parse(rawData); } catch { return; }
-  if (msg.type === 'run') runTests(msg.name, msg.tests, msg.props, msg.setup);
-  else if (msg.type === 'preview') preview(msg.name, msg.props, msg.setup);
+  if (msg.type === 'run') {
+    runTests(msg.name, msg.tests, msg.props, msg.setup);
+  } else if (msg.type === 'preview') preview(msg.name, msg.props, msg.setup);
   else if (msg.type === 'mode') setMode(msg.mode);
   else if (msg.type === 'reset') resetEditor(msg.code);
   else if (msg.type === 'insert') insertAtCursor(msg.text, msg.cursorOffset);

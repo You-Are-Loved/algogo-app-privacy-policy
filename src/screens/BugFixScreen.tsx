@@ -36,8 +36,10 @@ import {
 } from '../practice/ResultViews';
 import { gradeJava } from '../practice/gradeJava';
 import BottomSheetModal from '../components/BottomSheetModal';
+import { Confetti, SolvedBanner } from '../components/SolvedCelebration';
 import { useDemoAction } from '../dev/demo';
 import { useStore } from '../store/useStore';
+import { useSavedCode, confirmStartOver } from '../practice/useSavedCode';
 import { problemKey } from '../data/practiceIndex';
 
 type RouteP = RouteProp<PracticeStackParamList, 'BugFix'>;
@@ -47,7 +49,6 @@ const DIFF_COLORS: Record<Difficulty, string> = {
   Medium: colors.accent,
   Hard: colors.error,
 };
-
 
 // Same shortcut bar as ProblemScreen — the symbols are useful across all three
 // languages. Pythonic words like `def` are skipped here because the bug-fix
@@ -110,6 +111,12 @@ export function BugFixProblemView({
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ExecResult | null>(null);
   const [resultsVisible, setResultsVisible] = useState(false);
+  // Every test passed on the last run: confetti over the results sheet and
+  // the solved banner in place of the summary row. runId re-keys the confetti
+  // so each passing run gets its own burst.
+  const [celebrate, setCelebrate] = useState(false);
+  const [firstSolve, setFirstSolve] = useState(false);
+  const [runId, setRunId] = useState(0);
   const [explanationVisible, setExplanationVisible] = useState(false);
   // Bug brief lives in a sheet that slides up just after the screen-entry
   // transition settles (mounting it already-open pops with no animation,
@@ -127,20 +134,32 @@ export function BugFixProblemView({
   const kind = kindOf(problem);
   const ruleGraded = isRuleGraded(problem.language);
 
+  const key = problemKey('BugFix', problem.id);
+  // The user's code is kept on the device outside test sessions; a test
+  // always starts from the buggy code.
+  const saved = useSavedCode({
+    key,
+    starter: problem.buggyCode,
+    enabled: !embedded,
+    applyCode: (code) => webRef.current?.postMessage(JSON.stringify({ type: 'reset', code })),
+  });
+  const initialCode = saved.initialCode;
+
   // Python uses the Pyodide page; everything else uses the lightweight host
   // (JS runs there; rule-graded languages just hand the code back).
   const html = useMemo(() => {
+    if (initialCode == null) return null;
     if (problem.language === 'python') {
       return buildPracticeHtml({
-        starter: problem.buggyCode,
+        starter: initialCode,
         fnName: problem.functionName || '',
       });
     }
     return buildBugFixHtml({
-      starter: problem.buggyCode,
+      starter: initialCode,
       language: problem.language,
     });
-  }, [problem.id]);
+  }, [problem.id, initialCode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +167,7 @@ export function BugFixProblemView({
     setStagedDir(null);
     setStageError(null);
     setRuntimeReady(false);
+    if (html == null || initialCode == null) return;
     (async () => {
       try {
         const dir = await ensurePracticeRuntime();
@@ -164,7 +184,7 @@ export function BugFixProblemView({
     return () => {
       cancelled = true;
     };
-  }, [problem.id, html]);
+  }, [problem.id, html, initialCode]);
 
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -218,11 +238,37 @@ export function BugFixProblemView({
     );
   };
 
-  const handleReset = () => {
+  const doReset = () => {
     webRef.current?.postMessage(
       JSON.stringify({ type: 'reset', code: problem.buggyCode }),
     );
     setResult(null);
+    saved.discard();
+  };
+
+  // Asks first when there is work to lose; an untouched editor resets at once.
+  const handleReset = () => {
+    // Nothing to reset until the editor page exists; clearing the saved code
+    // first would leave the page to open on code the store no longer has.
+    if (!webRef.current) return;
+    confirmStartOver(saved.isUntouched(), doReset);
+  };
+
+  // Every finished run comes through here, whether the WebView graded it
+  // (JS, Python) or it was graded on this side (rule-graded languages).
+  const showResult = (r: ExecResult) => {
+    const solved = !embedded && r.total > 0 && r.passed === r.total;
+    if (solved) {
+      // Read before onResult: the screen wrapper marks the problem complete
+      // there, after which every solve would look like a repeat.
+      setFirstSolve(!useStore.getState().completedProblems[key]);
+      setRunId((n) => n + 1);
+    }
+    setCelebrate(solved);
+    setResult(r);
+    setRunning(false);
+    setResultsVisible(true);
+    onResult?.({ passed: r.passed, total: r.total });
   };
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -234,22 +280,17 @@ export function BugFixProblemView({
       }
       if (msg.type === 'ready') {
         setRuntimeReady(true);
+      } else if (msg.type === 'change') {
+        if (typeof msg.code === 'string') saved.onCodeChange(msg.code);
       } else if (msg.type === 'result') {
-        setResult(msg.payload);
-        setRunning(false);
-        setResultsVisible(true);
-        onResult?.({ passed: msg.payload.passed, total: msg.payload.total });
+        showResult(msg.payload);
       } else if (msg.type === 'submit') {
         // Rule-graded path — grade in TS.
         if (ruleGraded && problem.rules) {
-          const graded = gradeJava(msg.code || '', problem.rules);
-          setResult(graded);
-          setRunning(false);
-          setResultsVisible(true);
-          onResult?.({ passed: graded.passed, total: graded.total });
+          showResult(gradeJava(msg.code || '', problem.rules));
         }
       } else if (msg.type === 'error') {
-        setResult({
+        showResult({
           passed: 0,
           total: 0,
           cases: [
@@ -257,9 +298,6 @@ export function BugFixProblemView({
           ],
           totalRuntimeMs: 0,
         });
-        setRunning(false);
-        setResultsVisible(true);
-        onResult?.({ passed: 0, total: 0 });
       }
     } catch {}
   };
@@ -330,6 +368,8 @@ export function BugFixProblemView({
             onPress={handleReset}
             style={styles.headerBtn}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset code"
           >
             <Ionicons name="refresh-outline" size={20} color={colors.inkLight} />
           </TouchableOpacity>
@@ -424,7 +464,11 @@ export function BugFixProblemView({
       </KeyboardAvoidingView>
 
       {/* Results modal */}
-      <BottomSheetModal visible={resultsVisible && result !== null} onClose={() => setResultsVisible(false)}>
+      <BottomSheetModal
+        visible={resultsVisible && result !== null}
+        onClose={() => setResultsVisible(false)}
+        overlay={celebrate ? <Confetti key={runId} /> : null}
+      >
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Results</Text>
@@ -450,7 +494,17 @@ export function BugFixProblemView({
               contentContainerStyle={{ paddingBottom: spacing.lg }}
               showsVerticalScrollIndicator={false}
             >
-              {result && <ResultSummary result={result} build={isBuild} />}
+              {result &&
+                (celebrate ? (
+                  <SolvedBanner
+                    key={runId}
+                    title={isBuild ? undefined : 'Bug fixed!'}
+                    detail={solvedDetail(result, ruleGraded ? 'check' : 'test')}
+                    firstSolve={firstSolve}
+                  />
+                ) : (
+                  <ResultSummary result={result} build={isBuild} />
+                ))}
               {result && ruleGraded && (
                 <RuleResultBreakdown result={result} />
               )}
@@ -621,6 +675,9 @@ export default function BugFixScreen() {
     // White top inset so the status-bar area flows into the white header.
     <SafeAreaView style={styles.safeTop} edges={['top']}>
       <BugFixProblemView
+        // A new problem gets a fresh view (React Navigation reuses an open
+        // screen of the same name), so nothing carries over between them.
+        key={problem.id}
         problem={problem}
         onBack={() => navigation.goBack()}
         onResult={({ passed, total }) => {
@@ -724,6 +781,12 @@ function BugFixExecBreakdown({
       )}
     </View>
   );
+}
+
+/** The line under the solved title, in the same words and numbers as the sheet subtitle. */
+function solvedDetail(result: ExecResult, unit: 'test' | 'check'): string {
+  const count = result.total === 1 ? `1 ${unit} passed` : `All ${result.total} ${unit}s passed`;
+  return result.totalRuntimeMs > 0 ? `${count} · ${result.totalRuntimeMs} ms` : count;
 }
 
 function ResultSummary({ result, build }: { result: ExecResult; build?: boolean }) {

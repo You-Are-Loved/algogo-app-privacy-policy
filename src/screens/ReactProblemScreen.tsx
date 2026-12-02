@@ -25,8 +25,10 @@ import { buildReactHtml } from '../practice/reactHtml';
 import { ensurePracticeRuntime } from '../practice/stageAssets';
 import { ExecResult } from '../practice/ResultViews';
 import BottomSheetModal from '../components/BottomSheetModal';
+import { Confetti, SolvedBanner } from '../components/SolvedCelebration';
 import { useDemoAction } from '../dev/demo';
 import { useStore } from '../store/useStore';
+import { useSavedCode, confirmStartOver } from '../practice/useSavedCode';
 import { problemKey } from '../data/practiceIndex';
 
 type RouteP = RouteProp<PracticeStackParamList, 'ReactProblem'>;
@@ -96,6 +98,12 @@ export function ReactProblemView({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [result, setResult] = useState<ExecResult | null>(null);
   const [resultsVisible, setResultsVisible] = useState(false);
+  // Every check passed on the last run: confetti over the results sheet and
+  // the solved banner in place of the summary row. runId re-keys the confetti
+  // so each passing run gets its own burst.
+  const [celebrate, setCelebrate] = useState(false);
+  const [firstSolve, setFirstSolve] = useState(false);
+  const [runId, setRunId] = useState(0);
   const [explanationVisible, setExplanationVisible] = useState(false);
   const [problemVisible, setProblemVisible] = useState(false);
   useDemoAction('problem.openBrief', useCallback(() => setProblemVisible(true), []));
@@ -107,7 +115,21 @@ export function ReactProblemView({
   const [stageError, setStageError] = useState<string | null>(null);
   const [kbHeight, setKbHeight] = useState(0);
 
-  const html = useMemo(() => buildReactHtml({ starter: problem.starter }), [problem.id]);
+  const key = problemKey('ReactProblem', problem.id);
+  // The user's code is kept on the device outside test sessions; a test
+  // always starts from the starter code.
+  const saved = useSavedCode({
+    key,
+    starter: problem.starter,
+    enabled: !embedded,
+    applyCode: (code) => webRef.current?.postMessage(JSON.stringify({ type: 'reset', code })),
+  });
+  const initialCode = saved.initialCode;
+
+  const html = useMemo(
+    () => (initialCode == null ? null : buildReactHtml({ starter: initialCode })),
+    [problem.id, initialCode],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -117,6 +139,7 @@ export function ReactProblemView({
     setRuntimeReady(false);
     setMode('code');
     setPreviewState('idle');
+    if (html == null || initialCode == null) return;
     (async () => {
       try {
         const dir = await ensurePracticeRuntime();
@@ -133,7 +156,7 @@ export function ReactProblemView({
     return () => {
       cancelled = true;
     };
-  }, [problem.id, html]);
+  }, [problem.id, html, initialCode]);
 
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -210,10 +233,35 @@ export function ReactProblemView({
     });
   };
 
-  const handleReset = () => {
+  const doReset = () => {
     post({ type: 'reset', code: problem.starter });
     setResult(null);
     if (mode === 'preview') refreshPreview();
+    saved.discard();
+  };
+
+  // Asks first when there is work to lose; an untouched editor resets at once.
+  const handleReset = () => {
+    // Nothing to reset until the editor page exists; clearing the saved code
+    // first would leave the page to open on code the store no longer has.
+    if (!webRef.current) return;
+    confirmStartOver(saved.isUntouched(), doReset);
+  };
+
+  // Every finished run, passing or not, comes through here.
+  const showResult = (r: ExecResult) => {
+    const solved = !embedded && r.total > 0 && r.passed === r.total;
+    if (solved) {
+      // Read before onResult: the screen wrapper marks the problem complete
+      // there, after which every solve would look like a repeat.
+      setFirstSolve(!useStore.getState().completedProblems[key]);
+      setRunId((n) => n + 1);
+    }
+    setCelebrate(solved);
+    setResult(r);
+    setRunning(false);
+    setResultsVisible(true);
+    onResult?.({ passed: r.passed, total: r.total });
   };
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -225,24 +273,20 @@ export function ReactProblemView({
       }
       if (msg.type === 'ready') {
         setRuntimeReady(true);
+      } else if (msg.type === 'change') {
+        if (typeof msg.code === 'string') saved.onCodeChange(msg.code);
       } else if (msg.type === 'previewResult') {
         setPreviewState(msg.ok ? 'ok' : 'error');
         setPreviewError(msg.ok ? null : String(msg.error || 'Render failed'));
       } else if (msg.type === 'result') {
-        setResult(msg.payload);
-        setRunning(false);
-        setResultsVisible(true);
-        onResult?.({ passed: msg.payload.passed, total: msg.payload.total });
+        showResult(msg.payload);
       } else if (msg.type === 'error') {
-        setResult({
+        showResult({
           passed: 0,
           total: 0,
           cases: [{ hidden: false, pass: false, runtimeMs: 0, error: msg.error }],
           totalRuntimeMs: 0,
         });
-        setRunning(false);
-        setResultsVisible(true);
-        onResult?.({ passed: 0, total: 0 });
       }
     } catch {}
   };
@@ -303,7 +347,13 @@ export function ReactProblemView({
               <Ionicons name="bulb-outline" size={20} color={colors.inkLight} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={handleReset} style={styles.headerBtn} hitSlop={8}>
+          <TouchableOpacity
+            onPress={handleReset}
+            style={styles.headerBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset code"
+          >
             <Ionicons name="refresh-outline" size={20} color={colors.inkLight} />
           </TouchableOpacity>
           <TouchableOpacity
@@ -438,6 +488,7 @@ export function ReactProblemView({
       <BottomSheetModal
         visible={resultsVisible && result !== null}
         onClose={() => setResultsVisible(false)}
+        overlay={celebrate ? <Confetti key={runId} /> : null}
         header={
           <View style={styles.modalHeaderRow}>
             <View style={{ flex: 1 }}>
@@ -460,7 +511,12 @@ export function ReactProblemView({
           contentContainerStyle={{ paddingBottom: spacing.lg }}
           showsVerticalScrollIndicator={false}
         >
-          {result && <ResultSummary result={result} />}
+          {result &&
+            (celebrate ? (
+              <SolvedBanner key={runId} detail={solvedDetail(result)} firstSolve={firstSolve} />
+            ) : (
+              <ResultSummary result={result} />
+            ))}
           {result && <TestBreakdown result={result} />}
         </ScrollView>
       </BottomSheetModal>
@@ -575,6 +631,9 @@ export default function ReactProblemScreen() {
   return (
     <SafeAreaView style={styles.safeTop} edges={['top']}>
       <ReactProblemView
+        // A new problem gets a fresh view (React Navigation reuses an open
+        // screen of the same name), so nothing carries over between them.
+        key={problem.id}
         problem={problem}
         onBack={() => navigation.goBack()}
         onResult={({ passed, total }) => {
@@ -675,6 +734,12 @@ function TestBreakdown({ result }: { result: ExecResult }) {
       ))}
     </View>
   );
+}
+
+/** The line under "Solved!", in the same words and numbers as the sheet subtitle. */
+function solvedDetail(result: ExecResult): string {
+  const checks = result.total === 1 ? '1 check passed' : `All ${result.total} checks passed`;
+  return result.totalRuntimeMs > 0 ? `${checks} · ${result.totalRuntimeMs} ms` : checks;
 }
 
 function ResultSummary({ result }: { result: ExecResult }) {

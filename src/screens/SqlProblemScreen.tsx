@@ -23,8 +23,10 @@ import { buildSqlHtml } from '../practice/sqlHtml';
 import { ensurePracticeRuntime } from '../practice/stageAssets';
 import { ExecResult } from '../practice/ResultViews';
 import BottomSheetModal from '../components/BottomSheetModal';
+import { Confetti, SolvedBanner } from '../components/SolvedCelebration';
 import { useDemoAction } from '../dev/demo';
 import { useStore } from '../store/useStore';
+import { useSavedCode, confirmStartOver } from '../practice/useSavedCode';
 import { problemKey } from '../data/practiceIndex';
 
 type RouteP = RouteProp<PracticeStackParamList, 'SqlProblem'>;
@@ -115,8 +117,28 @@ export function SqlProblemView({
   const [stagedDir, setStagedDir] = useState<string | null>(null);
   const [stageError, setStageError] = useState<string | null>(null);
   const [kbHeight, setKbHeight] = useState(0);
+  // Set when the latest run passed every dataset (never inside a test
+  // session). runId gives the confetti a fresh key so every solving run fires
+  // it again.
+  const [solved, setSolved] = useState<{ runId: number; firstSolve: boolean } | null>(null);
+  const runIdRef = useRef(0);
 
-  const html = useMemo(() => buildSqlHtml({ starter: SQL_STARTER }), []);
+  const key = problemKey('SqlProblem', problem.id);
+  // The user's query is kept on the device outside test sessions; a test
+  // always starts from the starter comment. In a test this one view moves
+  // between SQL problems, and the hook follows the key.
+  const saved = useSavedCode({
+    key,
+    starter: SQL_STARTER,
+    enabled: !embedded,
+    applyCode: (code) => webRef.current?.postMessage(JSON.stringify({ type: 'reset', code })),
+  });
+  const initialCode = saved.initialCode;
+
+  const html = useMemo(
+    () => (initialCode === null ? null : buildSqlHtml({ starter: initialCode })),
+    [initialCode]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +147,7 @@ export function SqlProblemView({
     setStageError(null);
     setRuntimeReady(false);
     setPreview(null);
+    if (html === null) return;
     (async () => {
       try {
         const dir = await ensurePracticeRuntime();
@@ -187,9 +210,18 @@ export function SqlProblemView({
     });
   };
 
-  const handleReset = () => {
+  const doReset = () => {
     post({ type: 'reset', code: SQL_STARTER });
     setResult(null);
+    saved.discard();
+  };
+
+  // Asks first when there is work to lose; an untouched editor resets at once.
+  const handleReset = () => {
+    // Nothing to reset until the editor page exists; clearing the saved code
+    // first would leave the page to open on code the store no longer has.
+    if (!webRef.current) return;
+    confirmStartOver(saved.isUntouched(), doReset);
   };
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -209,12 +241,24 @@ export function SqlProblemView({
         });
       } else if (msg.type === 'preview') {
         setPreview({ tables: msg.tables, expected: msg.expected });
+      } else if (msg.type === 'change' && typeof msg.code === 'string') {
+        saved.onCodeChange(msg.code);
       } else if (msg.type === 'result') {
-        setResult(msg.payload);
+        const r: ExecResult = msg.payload;
+        if (!embedded && r.total > 0 && r.passed === r.total) {
+          // Read before onResult, which is what marks the problem complete.
+          const firstSolve = !useStore.getState().completedProblems[key];
+          runIdRef.current += 1;
+          setSolved({ runId: runIdRef.current, firstSolve });
+        } else {
+          setSolved(null);
+        }
+        setResult(r);
         setRunning(false);
         setResultsVisible(true);
-        onResult?.({ passed: msg.payload.passed, total: msg.payload.total });
+        onResult?.({ passed: r.passed, total: r.total });
       } else if (msg.type === 'error') {
+        setSolved(null);
         setResult({
           passed: 0,
           total: 0,
@@ -281,7 +325,13 @@ export function SqlProblemView({
               <Ionicons name="bulb-outline" size={20} color={colors.inkLight} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={handleReset} style={styles.headerBtn} hitSlop={8}>
+          <TouchableOpacity
+            onPress={handleReset}
+            style={styles.headerBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset code"
+          >
             <Ionicons name="refresh-outline" size={20} color={colors.inkLight} />
           </TouchableOpacity>
           <TouchableOpacity
@@ -371,6 +421,7 @@ export function SqlProblemView({
       <BottomSheetModal
         visible={resultsVisible && result !== null}
         onClose={() => setResultsVisible(false)}
+        overlay={solved ? <Confetti key={solved.runId} /> : null}
         header={
           <View style={styles.modalHeaderRow}>
             <View style={{ flex: 1 }}>
@@ -393,7 +444,12 @@ export function SqlProblemView({
           contentContainerStyle={{ paddingBottom: spacing.lg }}
           showsVerticalScrollIndicator={false}
         >
-          {result && <ResultSummary result={result} />}
+          {result &&
+            (solved ? (
+              <SolvedBanner detail={solvedDetail(result)} firstSolve={solved.firstSolve} />
+            ) : (
+              <ResultSummary result={result} />
+            ))}
           {result && <SqlResultBreakdown result={result} />}
         </ScrollView>
       </BottomSheetModal>
@@ -516,6 +572,9 @@ export default function SqlProblemScreen() {
   return (
     <SafeAreaView style={styles.safeTop} edges={['top']}>
       <SqlProblemView
+        // A new problem gets a fresh view (React Navigation reuses an open
+        // screen of the same name), so nothing carries over between them.
+        key={problem.id}
         problem={problem}
         onBack={() => navigation.goBack()}
         onResult={({ passed, total }) => {
@@ -661,6 +720,13 @@ function SqlResultBreakdown({ result }: { result: ExecResult }) {
       )}
     </View>
   );
+}
+
+/** The line under "Solved!", worded like the summary row it replaces. */
+function solvedDetail(result: ExecResult): string {
+  const datasets =
+    result.total === 1 ? 'Correct on the dataset' : `Correct on all ${result.total} datasets`;
+  return result.totalRuntimeMs > 0 ? `${datasets} · ${result.totalRuntimeMs} ms` : datasets;
 }
 
 function ResultSummary({ result }: { result: ExecResult }) {

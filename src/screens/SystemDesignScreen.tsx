@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useCallback } from 'react';
+import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,8 +25,10 @@ import Svg, { Line } from 'react-native-svg';
 
 import { colors, spacing, borderRadius, typography, shadows } from '../theme';
 import BottomSheetModal from '../components/BottomSheetModal';
+import { Confetti, SolvedBanner } from '../components/SolvedCelebration';
 import { PracticeStackParamList } from '../navigation';
 import { useStore } from '../store/useStore';
+import { useDraftStore, getDraft, useDraftsHydrated, DesignDraft } from '../store/useDraftStore';
 import { useDemoAction } from '../dev/demo';
 import { problemKey } from '../data/practiceIndex';
 import {
@@ -39,6 +42,13 @@ type RouteP = RouteProp<PracticeStackParamList, 'SystemDesign'>;
 
 const NODE_W = 88;
 const NODE_H = 64;
+
+/** Wait this long after the last canvas change before saving the draft. */
+const SAVE_DEBOUNCE_MS = 300;
+/** The canvas size must hold still this long before a saved design is placed. */
+const RESTORE_SETTLE_MS = 250;
+
+const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
 interface NodeState {
   id: string;
@@ -75,6 +85,9 @@ export default function SystemDesignScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <SystemDesignProblemView
+        // A new problem gets a fresh view (React Navigation reuses an open
+        // screen of the same name), so nothing carries over between them.
+        key={problem.id}
         problem={problem}
         onBack={() => navigation.goBack()}
         onResult={({ passed, total }) => {
@@ -107,7 +120,118 @@ export function SystemDesignProblemView({
   const [hintLevel, setHintLevel] = useState(0);
   const [solutionOpen, setSolutionOpen] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  // Canvas size that saved positions are measured against. While a node is
+  // selected the help banner wraps to two lines and the canvas is briefly a
+  // line shorter; measuring against the size without that means a design
+  // saved mid-selection comes back exactly where it was.
+  const canvasSizeRef = useRef(canvasSize);
+  if (selectedId === null) canvasSizeRef.current = canvasSize;
   const nextIdRef = useRef(0);
+  // Set when a check passes outside a test: drives the confetti and the
+  // solved banner. runId gives the confetti a fresh key so a re-run fires it again.
+  const [celebration, setCelebration] = useState<{ runId: number; firstSolve: boolean } | null>(null);
+  const runIdRef = useRef(0);
+
+  const key = problemKey('SystemDesign', problem.id);
+  const draftsHydrated = useDraftsHydrated();
+  const saveDesign = useDraftStore((s) => s.saveDesign);
+  const clearDraft = useDraftStore((s) => s.clearDraft);
+
+  // Saved canvas, restored once per problem. Positions are stored as
+  // fractions of the canvas, so it waits for the canvas size to settle: the
+  // first layout comes out ~60pt taller than the final one, and restoring
+  // against it would push every node down (the lowest ones out of view).
+  // Until it has run, nothing is saved, so the empty starting canvas can
+  // never overwrite a saved design.
+  const restoredKeyRef = useRef<string | null>(null);
+  // False while a saved design may still be on its way in, so the empty
+  // canvas hint does not flash first.
+  const [restoreSettled, setRestoreSettled] = useState(!!embedded);
+  useEffect(() => {
+    if (embedded || !draftsHydrated || canvasSize.w <= 0 || canvasSize.h <= 0) return;
+    if (restoredKeyRef.current === key) return;
+    // Every new layout restarts the wait.
+    const t = setTimeout(() => restore(), RESTORE_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [embedded, draftsHydrated, key, canvasSize.w, canvasSize.h]);
+
+  const restore = () => {
+    if (restoredKeyRef.current === key) return;
+    restoredKeyRef.current = key;
+    setRestoreSettled(true);
+    const design = getDraft(key)?.design;
+    if (!design || design.nodes.length === 0) return;
+    const spanX = Math.max(0, canvasSizeRef.current.w - NODE_W);
+    const spanY = Math.max(0, canvasSizeRef.current.h - NODE_H);
+    // Index in the saved list -> new node id. A type the app no longer has is
+    // skipped (it has no palette entry to draw), along with its connections.
+    const ids: (string | undefined)[] = [];
+    const restoredNodes: NodeState[] = [];
+    for (const n of design.nodes) {
+      if (!(n.type in componentCatalog)) {
+        ids.push(undefined);
+        continue;
+      }
+      const id = `n${nextIdRef.current++}`;
+      ids.push(id);
+      restoredNodes.push({
+        id,
+        type: n.type as ComponentType,
+        x: Math.round(clamp01(n.fx) * spanX),
+        y: Math.round(clamp01(n.fy) * spanY),
+      });
+    }
+    const restoredEdges: EdgeState[] = [];
+    for (const [i, j] of design.edges) {
+      const from = ids[i];
+      const to = ids[j];
+      if (from && to && from !== to) restoredEdges.push({ from, to });
+    }
+    // Prepend rather than replace, in case something was placed in the
+    // moment before saved drafts finished loading.
+    setNodes((prev) => [...restoredNodes, ...prev]);
+    setEdges((prev) => [...restoredEdges, ...prev]);
+  };
+
+  // Save the canvas a moment after it stops changing (dragging a node changes
+  // it on every frame). The pending save is kept so leaving the screen inside
+  // the debounce window still writes the last change.
+  const pendingSaveRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    // Saving before drafts have loaded would write this design over every
+    // other saved draft on the device.
+    if (embedded || restoredKeyRef.current !== key || !useDraftStore.persist.hasHydrated()) return;
+    const save = () => {
+      pendingSaveRef.current = null;
+      if (nodes.length === 0) {
+        clearDraft(key);
+        return;
+      }
+      const spanX = canvasSizeRef.current.w - NODE_W;
+      const spanY = canvasSizeRef.current.h - NODE_H;
+      const index = new Map(nodes.map((n, i) => [n.id, i]));
+      const round = (v: number) => Math.round(v * 10000) / 10000;
+      const design: DesignDraft = {
+        nodes: nodes.map((n) => ({
+          type: n.type,
+          fx: spanX > 0 ? round(clamp01(n.x / spanX)) : 0,
+          fy: spanY > 0 ? round(clamp01(n.y / spanY)) : 0,
+        })),
+        edges: edges.flatMap((e): [number, number][] => {
+          const i = index.get(e.from);
+          const j = index.get(e.to);
+          return i !== undefined && j !== undefined ? [[i, j]] : [];
+        }),
+      };
+      saveDesign(key, design);
+    };
+    pendingSaveRef.current = save;
+    const t = setTimeout(save, SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+    // Canvas size comes from canvasSizeRef when the save runs, so a resize
+    // alone does not need to schedule one.
+  }, [embedded, key, nodes, edges, saveDesign, clearDraft, restoreSettled]);
+  useEffect(() => () => pendingSaveRef.current?.(), []);
 
   const addNode = useCallback(
     (type: ComponentType) => {
@@ -200,16 +324,53 @@ export function SystemDesignProblemView({
         );
       });
     });
-    setTestResult({
-      pass: missingComponents.length === 0 && missingConnections.length === 0,
-      missingComponents,
-      missingConnections,
-    });
+    const pass = missingComponents.length === 0 && missingConnections.length === 0;
     const requiredTotal =
       problem.requiredComponents.length + problem.requiredConnections.length;
     const matched =
       requiredTotal - missingComponents.length - missingConnections.length;
+    if (!embedded && pass && requiredTotal > 0) {
+      // Read before onResult: the screen wrapper marks the problem complete there.
+      const firstSolve = !useStore.getState().completedProblems[key];
+      runIdRef.current += 1;
+      setCelebration({ runId: runIdRef.current, firstSolve });
+    } else {
+      setCelebration(null);
+    }
+    setTestResult({ pass, missingComponents, missingConnections });
     onResult?.({ passed: matched, total: requiredTotal });
+  };
+
+  // Clears the whole canvas, after a confirm since it can't be undone. The
+  // button is always in the header (even when there is nothing to clear) so
+  // the header never shifts.
+  const handleClear = () => {
+    if (nodes.length === 0 && edges.length === 0) return;
+    Alert.alert(
+      'Clear the canvas?',
+      'Every component and connection is removed. This can\'t be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: () => {
+            setNodes([]);
+            setEdges([]);
+            setSelectedId(null);
+            setTestResult(null);
+            setCelebration(null);
+            if (!embedded) {
+              // A saved design that has not been restored yet must not come
+              // back over the cleared canvas.
+              restoredKeyRef.current = key;
+              setRestoreSettled(true);
+              clearDraft(key);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleHint = () => {
@@ -230,7 +391,9 @@ export function SystemDesignProblemView({
             <Text style={styles.headerTitle} numberOfLines={1}>
               {problem.title}
             </Text>
-            <Text style={styles.headerTopic}>{problem.topic}</Text>
+            <Text style={styles.headerTopic} numberOfLines={1}>
+              {problem.topic}
+            </Text>
           </View>
           {!embedded && (
             <>
@@ -252,6 +415,15 @@ export function SystemDesignProblemView({
               </TouchableOpacity>
             </>
           )}
+          <TouchableOpacity
+            onPress={handleClear}
+            style={styles.headerBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Clear canvas"
+          >
+            <Ionicons name="refresh-outline" size={20} color={colors.inkLight} />
+          </TouchableOpacity>
         </View>
 
         {/* Prompt strip */}
@@ -322,7 +494,7 @@ export function SystemDesignProblemView({
           ))}
 
           {/* Empty state */}
-          {nodes.length === 0 && (
+          {nodes.length === 0 && restoreSettled && (
             <View pointerEvents="none" style={styles.emptyCanvas}>
               <Ionicons name="git-network-outline" size={36} color={colors.inkLighter} />
               <Text style={styles.emptyCanvasText}>
@@ -377,6 +549,8 @@ export function SystemDesignProblemView({
         <ResultModal
           visible={testResult !== null}
           result={testResult}
+          celebration={celebration}
+          checkCount={problem.requiredComponents.length + problem.requiredConnections.length}
           onClose={() => setTestResult(null)}
         />
 
@@ -461,25 +635,44 @@ function DraggableNode({
 function ResultModal({
   visible,
   result,
+  celebration,
+  checkCount,
   onClose,
 }: {
   visible: boolean;
   result: TestResult | null;
+  /** Set when this pass should celebrate (never inside a test). */
+  celebration: { runId: number; firstSolve: boolean } | null;
+  /** Required components plus required connections. */
+  checkCount: number;
   onClose: () => void;
 }) {
   if (!result) return null;
+  const celebrate = result.pass && celebration !== null;
   return (
-    <BottomSheetModal visible={visible} onClose={onClose}>
-          <View style={styles.modalHeaderRow}>
-            <Ionicons
-              name={result.pass ? 'checkmark-circle' : 'alert-circle'}
-              size={28}
-              color={result.pass ? colors.primary : colors.accent}
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      overlay={celebrate ? <Confetti key={celebration.runId} /> : null}
+    >
+          {celebrate ? (
+            <SolvedBanner
+              key={celebration.runId}
+              detail={`All ${checkCount} ${checkCount === 1 ? 'check' : 'checks'} passed`}
+              firstSolve={celebration.firstSolve}
             />
-            <Text style={styles.modalTitle}>
-              {result.pass ? 'Looks good' : 'Almost there'}
-            </Text>
-          </View>
+          ) : (
+            <View style={styles.modalHeaderRow}>
+              <Ionicons
+                name={result.pass ? 'checkmark-circle' : 'alert-circle'}
+                size={28}
+                color={result.pass ? colors.primary : colors.accent}
+              />
+              <Text style={styles.modalTitle}>
+                {result.pass ? 'Looks good' : 'Almost there'}
+              </Text>
+            </View>
+          )}
           <ScrollView style={{ maxHeight: 360 }}>
             {result.pass ? (
               <Text style={styles.modalBody}>

@@ -25,7 +25,8 @@ import { colors, spacing, typography } from '../theme';
 // The bar shows only on the landing screen of each stack; any pushed detail
 // screen (a topic, a practice/system-design/bug-fix question, the test
 // builder, a running session, results) is treated as immersive content and
-// hides the bar.
+// hides the bar. A tab with no stack of its own (Feed) has no nested route
+// name, so the bar always shows there.
 const ROOT_ROUTES = new Set(['Home', 'PracticeList', 'TestHome']);
 
 const TAB_META: Record<
@@ -35,6 +36,7 @@ const TAB_META: Record<
   StudyTab: { label: 'Study', icon: 'book-outline' },
   PracticeTab: { label: 'Practice', icon: 'code-slash-outline' },
   TestTab: { label: 'Interview', icon: 'stopwatch-outline' },
+  FeedTab: { label: 'Feed', icon: 'albums-outline' },
 };
 
 const BAR_HEIGHT = 60;
@@ -45,6 +47,15 @@ const PILL_GAP = spacing.xs;
 // items clear the floating bar. Sized for the tallest home-indicator inset;
 // devices without one simply get a little extra breathing room.
 export const TAB_BAR_CLEARANCE = BAR_HEIGHT + 34 + spacing.lg;
+
+/**
+ * Distance from the bottom of the screen to the top edge of the bar on this
+ * device. Screens that fit content between the header and the bar (the feed)
+ * use it instead of TAB_BAR_CLEARANCE, which assumes the tallest inset and
+ * would waste room on phones without a home indicator.
+ */
+export const tabBarTop = (bottomInset: number) =>
+  BAR_HEIGHT + (bottomInset > 0 ? bottomInset : spacing.md);
 
 export default function AnimatedTabBar({
   state,

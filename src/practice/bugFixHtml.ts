@@ -14,10 +14,32 @@
  * Note: this host does NOT load Pyodide, so it shows up instantly. The
  * CodeMirror bundle ships JS/Java/SQL grammars (see build-practice-assets.js);
  * older bundles fall back to Python highlighting.
+ *
+ * Bridge (RN -> WV):
+ *   { type: 'run', fnName, tests }  -> 'result' (javascript) or 'submit' (rule-graded)
+ *   { type: 'reset', code } / { type: 'insert', text, cursorOffset }
+ *
+ * Bridge (WV -> RN), unprompted:
+ *   { type: 'ready' }          once the editor is up
+ *   { type: 'change', code }   the whole editor text, on every edit. RN saves
+ *                              it as a draft.
+ *   { type: 'log', level, message } / { type: 'error', error }
+ *
+ * `starter` is whatever the editor should open with: the problem's buggy
+ * code, or the user's saved draft.
  */
 
+// The starter can be the user's saved draft, so it may hold anything. Besides
+// the template-literal escapes, `</script` would end the page's inline script
+// early and `<!--` can stop its real closing tag from counting; `<\/` and `<\!`
+// read back as `</` and `<!` inside the literal, so the editor text is unchanged.
 const escapeForTemplate = (s: string) =>
-  s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$/g, '\\$')
+    .replace(/<\/(script)/gi, '<\\/$1')
+    .replace(/<!--/g, '<\\!--');
 
 export type BugFixHtmlLang = 'javascript' | 'java' | 'swift' | 'kotlin';
 
@@ -181,6 +203,7 @@ async function initEditor() {
         oneDark,
         EditorView.theme({ '&': { backgroundColor: '#1e1e2e' } }),
         EditorView.lineWrapping,
+        EditorView.updateListener.of((u) => { if (u.docChanged) postChange(); }),
       ],
     });
 
@@ -193,6 +216,14 @@ async function initEditor() {
     document.getElementById('editor').replaceWith(fallback);
     send({ type: 'error', error: 'Editor failed to load: ' + (err && err.message ? err.message : String(err)) });
   }
+}
+
+// --- Saving work -------------------------------------------------------------
+// The host keeps the editor text on the device. Every edit posts the whole
+// text at once (a few KB, cheap); the host decides when to write it to
+// storage, so nothing typed just before leaving the screen is lost.
+function postChange() {
+  if (editorView) send({ type: 'change', code: editorView.state.doc.toString() });
 }
 
 // --- JavaScript grader (in-WebView) ----------------------------------------

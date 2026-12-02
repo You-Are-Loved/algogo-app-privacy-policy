@@ -36,6 +36,12 @@ interface Props {
   sheetStyle?: ViewStyle;
   /** Blur strength for the backdrop. */
   blurIntensity?: number;
+  /**
+   * Drawn full screen above the sheet without taking touches (the solved
+   * confetti). It lives inside the modal because nothing outside can draw
+   * over an open modal.
+   */
+  overlay?: React.ReactNode;
 }
 
 export default function BottomSheetModal({
@@ -46,6 +52,7 @@ export default function BottomSheetModal({
   dismissOnBackdrop = true,
   sheetStyle,
   blurIntensity = 18,
+  overlay,
 }: Props) {
   // Stay mounted through the close animation, then unmount.
   const [mounted, setMounted] = useState(visible);
@@ -134,6 +141,12 @@ export default function BottomSheetModal({
           {children}
         </Animated.View>
       </View>
+
+      {overlay ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {overlay}
+        </View>
+      ) : null}
     </Modal>
   );
 }

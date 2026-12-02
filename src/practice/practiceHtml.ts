@@ -9,12 +9,28 @@
  *   WV → RN: window.ReactNativeWebView.postMessage(JSON.stringify({
  *             type: 'ready' | 'result' | 'error', ...
  *           }))
+ *           { type: 'change', code } on every edit (typing, a reset, an
+ *             inserted snippet), with the whole editor text. The host saves
+ *             it so unfinished work survives the app closing, and uses it to
+ *             decide whether Reset needs to ask first.
  */
 
+// The starter goes inside a template literal in an inline <script>. Besides
+// the template's own specials, every "<" is written as the escape \x3C: the
+// text can be a saved draft holding "</script>" or "<!--" (in a string or a
+// comment), which would otherwise end or derail the script tag and leave the
+// page with no editor. The template turns \x3C back into "<", so the editor
+// shows exactly what was saved. The "<" step must come after the backslash
+// step so its own backslash is not doubled.
 const escapeForTemplate = (s: string) =>
-  s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$/g, '\\$')
+    .replace(/</g, '\\x3C');
 
 interface BuildArgs {
+  /** Code the editor opens with: a saved draft, or the problem's starter. */
   starter: string;
   fnName: string;
 }
@@ -200,6 +216,14 @@ let pyodideReady = false;
 
 const STARTER = \`${safeStarter}\`;
 
+// --- Saving work -------------------------------------------------------------
+// The host keeps the editor text on the device. Every edit posts the whole
+// text at once (a few KB, cheap); the host decides when to write it to
+// storage, so nothing typed just before leaving the screen is lost.
+function postChange() {
+  if (editorView) send({ type: 'change', code: editorView.state.doc.toString() });
+}
+
 async function initEditor() {
   try {
     // Load CodeMirror via XHR + eval (IIFE). Real iOS devices reject file://
@@ -253,6 +277,9 @@ async function initEditor() {
           '&': { backgroundColor: '#1e1e2e' },
         }),
         EditorView.lineWrapping,
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) postChange();
+        }),
       ],
     });
 
