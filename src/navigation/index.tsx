@@ -72,6 +72,11 @@ const StudyStack = createNativeStackNavigator<TabStackParamList>();
 const PracticeStackNav = createNativeStackNavigator<PracticeStackParamList>();
 const TestStackNav = createNativeStackNavigator<TestStackParamList>();
 
+// Swipe back from the left edge only. From iOS 26, react-native-screens
+// defaults to a swipe anywhere on the screen, which fights the System
+// Design canvas drags and text selection in the code editors.
+const stackScreenOptions = { headerShown: false, fullScreenGestureEnabled: false } as const;
+
 // Eases each tab's content in when the tab gains focus. Done per-scene rather
 // than with the navigator's `animation` option: that one animates a shared
 // progress value and, when tabs are tapped mid-transition, can leave a scene
@@ -99,7 +104,7 @@ function TabScene({ children }: { children: React.ReactNode }) {
 function StudyStackNavigator() {
   return (
     <TabScene>
-    <StudyStack.Navigator screenOptions={{ headerShown: false }}>
+    <StudyStack.Navigator screenOptions={stackScreenOptions}>
       <StudyStack.Screen name="Home" component={HomeScreen} />
       <StudyStack.Screen
         name="Category"
@@ -119,7 +124,7 @@ function StudyStackNavigator() {
 function PracticeStackNavigator() {
   return (
     <TabScene>
-    <PracticeStackNav.Navigator screenOptions={{ headerShown: false }}>
+    <PracticeStackNav.Navigator screenOptions={stackScreenOptions}>
       <PracticeStackNav.Screen name="PracticeList" component={PracticeScreen} />
       <PracticeStackNav.Screen
         name="Problem"
@@ -154,7 +159,7 @@ function PracticeStackNavigator() {
 function TestStackNavigator() {
   return (
     <TabScene>
-    <TestStackNav.Navigator screenOptions={{ headerShown: false }}>
+    <TestStackNav.Navigator screenOptions={stackScreenOptions}>
       <TestStackNav.Screen name="TestHome" component={TestHomeScreen} />
       <TestStackNav.Screen
         name="TestBuilder"
