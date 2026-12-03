@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import type { WebViewHandle } from '../practice/webView';
-import { colors, borderRadius } from '../theme';
+import { colors } from '../theme';
 
 type Copied = 'selection' | 'all' | null;
 
@@ -69,36 +69,26 @@ export type EditorClipboard = ReturnType<typeof useEditorClipboard>;
 
 /** Colours of the toolbar the keys sit in: the light paper bar or the dark editor bar. */
 export interface EditorKeyLook {
-  /** Key background, e.g. the screen's kbKey backgroundColor. */
-  keyBackground: string;
   /** Icon and label colour. */
   ink: string;
   /** Colour of the "Copied" confirmation. */
   success: string;
   /** Thin line between these keys and the code shortcuts. */
   divider: string;
-  /** Key border, when the screen's keys have one. */
-  border?: string;
-  radius: number;
 }
 
 /** The Python editor's light toolbar (paper keys with a hairline border). */
 export const LIGHT_EDITOR_KEYS: EditorKeyLook = {
-  keyBackground: colors.background,
   ink: colors.ink,
   success: colors.primaryDark,
   divider: colors.border,
-  border: colors.border,
-  radius: borderRadius.md,
 };
 
 /** The dark toolbar under the SQL, React and bug-fix editors. */
 export const DARK_EDITOR_KEYS: EditorKeyLook = {
-  keyBackground: '#2a2a3e',
   ink: '#d4d4f0',
   success: '#89e219',
   divider: '#3a3a52',
-  radius: borderRadius.sm,
 };
 
 interface Props {
@@ -110,8 +100,12 @@ interface Props {
 
 /**
  * The clipboard keys, rendered at the start of an editor's keyboard toolbar.
- * Paste uses the system paste control (UIPasteControl), which reads the
- * clipboard without iOS asking "Allow Paste?".
+ *
+ * Paste reads the clipboard directly, so iOS asks "Allow Paste?" when the
+ * text came from another app (not for text copied in Algogo). The system
+ * paste control (expo-clipboard's ClipboardPasteButton), which skips that
+ * prompt, drew as a blank box and pasted nothing on the iOS 27 simulator,
+ * so it isn't used.
  */
 export function EditorClipboardKeys({ clipboard, keyStyle, look }: Props) {
   const { copied } = clipboard;
@@ -142,7 +136,7 @@ export function EditorClipboardKeys({ clipboard, keyStyle, look }: Props) {
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={keyStyle}
+        style={[keyStyle, styles.copyKey]}
         activeOpacity={0.7}
         onPress={clipboard.copy}
         accessibilityRole="button"
@@ -154,45 +148,18 @@ export function EditorClipboardKeys({ clipboard, keyStyle, look }: Props) {
         </View>
       </TouchableOpacity>
 
-      {Clipboard.isPasteButtonAvailable ? (
-        <View
-          style={[
-            styles.pasteWrap,
-            {
-              borderRadius: look.radius,
-              borderWidth: look.border ? 1 : 0,
-              borderColor: look.border,
-              backgroundColor: look.keyBackground,
-            },
-          ]}
-        >
-          <Clipboard.ClipboardPasteButton
-            onPress={(data) => {
-              if (data.type === 'text') clipboard.paste(data.text);
-            }}
-            acceptedContentTypes={['plain-text']}
-            displayMode="iconAndLabel"
-            cornerStyle="fixed"
-            backgroundColor={look.keyBackground}
-            foregroundColor={look.ink}
-            style={styles.pasteButton}
-            accessibilityLabel="Paste"
-          />
+      <TouchableOpacity
+        style={keyStyle}
+        activeOpacity={0.7}
+        onPress={pasteFromClipboard}
+        accessibilityRole="button"
+        accessibilityLabel="Paste"
+      >
+        <View style={styles.row}>
+          <Ionicons name="clipboard-outline" size={14} color={look.ink} />
+          <Text style={[styles.label, { color: look.ink }]}>Paste</Text>
         </View>
-      ) : (
-        <TouchableOpacity
-          style={keyStyle}
-          activeOpacity={0.7}
-          onPress={pasteFromClipboard}
-          accessibilityRole="button"
-          accessibilityLabel="Paste"
-        >
-          <View style={styles.row}>
-            <Ionicons name="clipboard-outline" size={14} color={look.ink} />
-            <Text style={[styles.label, { color: look.ink }]}>Paste</Text>
-          </View>
-        </TouchableOpacity>
-      )}
+      </TouchableOpacity>
 
       <View style={[styles.divider, { backgroundColor: look.divider }]} />
     </>
@@ -209,15 +176,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  // The system paste control can't take a border or a radius of its own, so
-  // a wrapper draws them and clips it. It stretches to the row's height.
-  pasteWrap: {
-    alignSelf: 'stretch',
-    overflow: 'hidden',
-  },
-  pasteButton: {
-    flex: 1,
-    width: 86,
+  // Wide enough for "Copied all", so the keys after it don't jump when the
+  // label changes.
+  copyKey: {
+    minWidth: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   divider: {
     width: 1,
