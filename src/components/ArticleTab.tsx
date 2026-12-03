@@ -29,13 +29,18 @@ const algorithmProblems: Record<string, PracticeItem> = Object.fromEntries(
   practiceIndex.filter((p) => p.route === 'Problem').map((p) => [p.id, p]),
 );
 
+// `code`, **bold**, or *italic*. An italic span must open and close against
+// a word (so `n * k`, `*args` and `a*b*c` stay plain) and holds no code.
+const INLINE = /(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*(?=[^\s*])[^*\n`]*?[^\s*`]\*(?![\w*]))/g;
+
 /**
- * Renders `code` and **bold** inside a run of prose. Code is set in Menlo the
- * way the problem sheet sets its examples, at the size of the sentence around
- * it, and a code span never breaks across lines at its own spaces.
+ * Renders `code`, **bold** and *italic* inside a run of prose. Code is set in
+ * Menlo the way the problem sheet sets its examples, at the size of the
+ * sentence around it, and a code span never breaks across lines at its own
+ * spaces.
  */
 export function RichText({ text, style, codeSize = 13 }: { text: string; style?: object; codeSize?: number }) {
-  const parts = useMemo(() => text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).filter(Boolean), [text]);
+  const parts = useMemo(() => text.split(INLINE).filter(Boolean), [text]);
   return (
     <Text style={style}>
       {parts.map((part, i) => {
@@ -48,6 +53,9 @@ export function RichText({ text, style, codeSize = 13 }: { text: string; style?:
           );
         }
         if (part.startsWith('**')) return <Text key={i} style={styles.bold}>{part.slice(2, -2)}</Text>;
+        if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) {
+          return <Text key={i} style={styles.italic}>{part.slice(1, -1)}</Text>;
+        }
         return part;
       })}
     </Text>
@@ -316,6 +324,9 @@ const styles = StyleSheet.create({
   bold: {
     fontWeight: '800',
     color: colors.ink,
+  },
+  italic: {
+    fontStyle: 'italic',
   },
   inlineCode: {
     fontFamily: MONO,
