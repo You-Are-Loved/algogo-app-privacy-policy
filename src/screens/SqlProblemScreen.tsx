@@ -13,6 +13,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { EditorClipboardKeys, useEditorClipboard, DARK_EDITOR_KEYS } from '../components/EditorClipboardKeys';
+import { RichText } from '../components/RichText';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { WebView, WebViewHandle, WebViewMessageEvent } from '../practice/webView';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -515,7 +516,7 @@ export function SqlProblemView({
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.sectionLabel}>WRITE THE QUERY</Text>
-          <Text style={styles.statement}>{problem.statement}</Text>
+          <RichText text={problem.statement} style={styles.statement} codeSize={14} />
 
           <Text style={[styles.sectionLabel, { marginTop: spacing.lg }]}>SCHEMA</Text>
           <View style={styles.codeCard}>

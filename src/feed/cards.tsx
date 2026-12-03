@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { colors, spacing, borderRadius, typography, shadows, difficultyColors, wrapSafe } from '../theme';
-import { RichText } from '../components/ArticleTab';
+import { RichText } from '../components/RichText';
 import CodeBlock from '../components/CodeBlock';
 import PrimaryButton from '../components/PrimaryButton';
 import { Badge, SecondaryButton } from '../components/ui';
