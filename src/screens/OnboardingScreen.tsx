@@ -992,7 +992,7 @@ const MI_STAGES: {
 }[] = [
   {
     q: 1,
-    kind: 'LeetCode',
+    kind: 'Algorithms',
     color: '#8B5CF6',
     icon: 'code-slash-outline',
     title: 'Two Sum',

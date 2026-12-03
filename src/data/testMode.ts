@@ -115,7 +115,7 @@ export interface SectionMetaInfo {
 export const SECTION_META: Record<SectionKind, SectionMetaInfo> = {
   algorithms: {
     label: 'Algorithms',
-    short: 'LeetCode',
+    short: 'Algorithms',
     icon: 'code-slash-outline',
     color: '#8B5CF6',
     hasDifficulty: true,
