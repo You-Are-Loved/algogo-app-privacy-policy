@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,7 +35,7 @@ type Nav = NativeStackNavigationProp<TestStackParamList>;
 
 export default function TestHomeScreen() {
   const navigation = useNavigation<Nav>();
-  const { isSubscribed, toggleDevSubscription } = useSubscriptionContext();
+  const { isSubscribed, isTestFlight, toggleDevSubscription } = useSubscriptionContext();
   const templates = useTestStore((s) => s.templates);
   const deleteTemplate = useTestStore((s) => s.deleteTemplate);
   const sampleUsed = useTestStore((s) => s.sampleUsed);
@@ -96,10 +97,20 @@ export default function TestHomeScreen() {
             </Text>
           </View>
           {isSubscribed && (
-            <View style={styles.proBadge}>
-              <Ionicons name="star" size={10} color={colors.white} />
-              <Text style={styles.proBadgeText}>PRO</Text>
-            </View>
+            // TestFlight installs get Pro for free, which hides every way
+            // to the paywall after onboarding. A long press on the badge
+            // opens it there (and only there), so purchases can be tested.
+            <Pressable
+              onLongPress={isTestFlight ? () => setUpgradeVisible(true) : undefined}
+              delayLongPress={600}
+              disabled={!isTestFlight}
+              accessible={false}
+            >
+              <View style={styles.proBadge}>
+                <Ionicons name="star" size={10} color={colors.white} />
+                <Text style={styles.proBadgeText}>PRO</Text>
+              </View>
+            </Pressable>
           )}
         </View>
 

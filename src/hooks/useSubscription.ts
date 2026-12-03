@@ -86,6 +86,16 @@ function parseIntroOffer(p: any): IntroOffer | null {
 }
 
 /**
+ * A purchase error's code in one spelling. expo-iap 6 reports kebab-case
+ * codes ('user-cancelled', 'already-owned', 'item-unavailable'); older
+ * versions used 'E_USER_CANCELLED' style. Both map to the kebab form.
+ */
+function purchaseErrorCode(error: any): string {
+  const raw = String(error?.code || error?.responseCode || '');
+  return raw.toLowerCase().replace(/^e_/, '').replace(/_/g, '-');
+}
+
+/**
  * True when getActiveSubscriptions() holds a Pro subscription the user is
  * entitled to right now: active, or in Apple's billing grace period (the last
  * renewal charge failed and Apple is retrying). A grace-period subscription's
@@ -254,20 +264,13 @@ export function useSubscription() {
           setState(prev => ({ ...prev, isLoading: false }));
 
           // Don't show alert for expected/recoverable errors
-          const silentErrors = [
-            'user-cancelled',
-            'E_USER_CANCELLED',
-            'SKErrorPaymentCancelled',
-            'E_ALREADY_OWNED',
-            'E_ITEM_UNAVAILABLE',
-          ];
+          const silentErrors = ['user-cancelled', 'already-owned', 'item-unavailable', 'skerrorpaymentcancelled'];
 
-          const errorCode = error?.code || error?.responseCode?.toString() || '';
+          const errorCode = purchaseErrorCode(error);
           const errorMessage = error?.message || '';
 
-          const shouldSilence = silentErrors.some(code =>
-            errorCode.includes(code) || errorMessage.toLowerCase().includes('cancel')
-          );
+          const shouldSilence =
+            silentErrors.includes(errorCode) || errorMessage.toLowerCase().includes('cancel');
 
           if (!shouldSilence) {
             Alert.alert('Purchase Error', errorMessage || 'An error occurred. Please try again.');
@@ -430,20 +433,16 @@ export function useSubscription() {
     } catch (error: any) {
       setState(prev => ({ ...prev, isLoading: false }));
 
-      const errorCode = error?.code || '';
+      const errorCode = purchaseErrorCode(error);
       const errorMessage = error?.message || '';
 
       // User cancelled is not an error
-      if (
-        errorCode === 'user-cancelled' ||
-        errorCode === 'E_USER_CANCELLED' ||
-        errorMessage.toLowerCase().includes('cancel')
-      ) {
+      if (errorCode === 'user-cancelled' || errorMessage.toLowerCase().includes('cancel')) {
         return { success: false, cancelled: true };
       }
 
       // Already owned - treat as success
-      if (errorCode === 'E_ALREADY_OWNED' || errorMessage.includes('already owned')) {
+      if (errorCode === 'already-owned' || errorMessage.toLowerCase().includes('already owned')) {
         setState(prev => ({ ...prev, isSubscribed: true, isLoading: false }));
         saveSubscription(true);
         return { success: true };
