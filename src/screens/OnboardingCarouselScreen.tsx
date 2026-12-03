@@ -63,11 +63,25 @@ const PAGES: Page[] = [
     image: require('../../assets/onboarding/study.gif'),
   },
   {
+    key: 'articles',
+    title: 'Every pattern,\nexplained properly',
+    body: `${s.algorithmPatterns} algorithm patterns, each with a long-form article: when to reach for it, why it works, and clean code traced step by step.`,
+    accent: '#F43F5E',
+    image: require('../../assets/onboarding/articles.gif'),
+  },
+  {
     key: 'cards',
     title: 'Cards and quizzes\nthat actually stick',
     body: `${roundedPlus(s.flashcards, 100)} flashcards and ${roundedPlus(s.quizQuestions, 100)} quiz questions with explanations, plus live visualizations of every algorithm pattern.`,
     accent: '#F59E0B',
     image: require('../../assets/onboarding/cards.gif'),
+  },
+  {
+    key: 'feed',
+    title: 'Scroll your way\nto the offer',
+    body: 'An endless feed of quick quizzes, flashcards and find-the-bug cards tuned to your role. Every card links to the topic behind it.',
+    accent: '#6366F1',
+    image: require('../../assets/onboarding/feed.gif'),
   },
   {
     key: 'algorithms',

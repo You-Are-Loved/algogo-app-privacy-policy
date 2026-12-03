@@ -151,8 +151,8 @@ const SCRIPTS: Record<string, Step[]> = {
   ],
 };
 
-// onboarding-0 … onboarding-6 jump straight to a carousel page.
-for (let i = 0; i < 7; i++) {
+// onboarding-0 … onboarding-8 jump straight to a carousel page.
+for (let i = 0; i < 9; i++) {
   SCRIPTS[`onboarding-${i}`] = [{ at: 0, run: () => emitDemo('onboarding.goTo', i) }];
 }
 
