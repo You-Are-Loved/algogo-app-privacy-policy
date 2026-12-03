@@ -314,16 +314,35 @@ export function SystemDesignProblemView({
       (c) => !presentTypes.has(c),
     );
     const nodeById = Object.fromEntries(nodes.map((n) => [n.id, n]));
-    const missingConnections = problem.requiredConnections.filter(([a, b]) => {
-      return !edges.some((e) => {
-        const f = nodeById[e.from];
-        const t = nodeById[e.to];
-        if (!f || !t) return false;
-        return (
-          (f.type === a && t.type === b) || (f.type === b && t.type === a)
-        );
+    const neighbours = new Map<string, string[]>();
+    for (const e of edges) {
+      if (!nodeById[e.from] || !nodeById[e.to]) continue;
+      neighbours.set(e.from, [...(neighbours.get(e.from) ?? []), e.to]);
+      neighbours.set(e.to, [...(neighbours.get(e.to) ?? []), e.from]);
+    }
+    // A required link a-b also counts when only load balancers sit between
+    // them (client → LB → API is the textbook shape), unless the problem
+    // asks for the load balancer itself, in which case its own links are
+    // required and checked directly.
+    const passThrough = (t: ComponentType) =>
+      t === 'load_balancer' && !problem.requiredComponents.includes('load_balancer');
+    const linked = (a: ComponentType, b: ComponentType) =>
+      nodes.some((start) => {
+        if (start.type !== a) return false;
+        const seen = new Set([start.id]);
+        const queue = [start.id];
+        while (queue.length) {
+          for (const next of neighbours.get(queue.shift()!) ?? []) {
+            if (seen.has(next)) continue;
+            seen.add(next);
+            const t = nodeById[next].type;
+            if (t === b) return true;
+            if (passThrough(t)) queue.push(next);
+          }
+        }
+        return false;
       });
-    });
+    const missingConnections = problem.requiredConnections.filter(([a, b]) => !linked(a, b));
     const pass = missingComponents.length === 0 && missingConnections.length === 0;
     const requiredTotal =
       problem.requiredComponents.length + problem.requiredConnections.length;
@@ -618,11 +637,13 @@ function DraggableNode({
             left: node.x,
             top: node.y,
             borderColor: selected ? colors.secondary : spec.color,
-            backgroundColor: `${spec.color}1A`,
           },
           selected && styles.nodeSelected,
         ]}
       >
+        {/* The tint sits on an opaque base, so connection lines (drawn
+            centre to centre underneath) don't show through the label. */}
+        <View pointerEvents="none" style={[styles.nodeTint, { backgroundColor: `${spec.color}1A` }]} />
         <Ionicons name={spec.icon as any} size={18} color={spec.color} />
         <Text style={styles.nodeLabel} numberOfLines={1}>
           {spec.label}
@@ -929,6 +950,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
     gap: 2,
+    backgroundColor: colors.white,
+  },
+  nodeTint: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: borderRadius.md - 2,
   },
   nodeSelected: {
     borderWidth: 3,

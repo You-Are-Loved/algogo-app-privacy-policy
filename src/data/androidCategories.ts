@@ -487,7 +487,7 @@ coroutineScope {
     },
     {
       id: 'kfq14',
-      question: 'What thread-safety mode does by lazy use by default?',
+      question: 'What thread-safety mode does Kotlin\'s by lazy delegate use by default?',
       options: ['LazyThreadSafetyMode.NONE', 'LazyThreadSafetyMode.PUBLICATION', 'LazyThreadSafetyMode.SYNCHRONIZED', 'It is not thread-safe by default'],
       correctAnswer: 2,
       explanation: 'The default is SYNCHRONIZED: only one thread runs the initializer and all others see the same value. Pass NONE when you know only one thread will access the property to avoid locking.'
